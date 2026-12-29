@@ -21,6 +21,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png', v='2') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@500..700&amp;family=Plus+Jakarta+Sans:wght@600..800&amp;display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -99,6 +100,15 @@
         </ul>
       </div>
     </div>
+    <nav class="container footer-samples" aria-label="Free TEAS 7 practice questions">
+      <h2 class="footer-heading">Free TEAS 7 Practice Questions</h2>
+      <ul class="footer-links">
+        <li><a href="{{ url_for('public.sample_questions', slug='science') }}">Science</a></li>
+        <li><a href="{{ url_for('public.sample_questions', slug='reading') }}">Reading</a></li>
+        <li><a href="{{ url_for('public.sample_questions', slug='math') }}">Math</a></li>
+        <li><a href="{{ url_for('public.sample_questions', slug='english') }}">English</a></li>
+      </ul>
+    </nav>
     <div class="container footer-bottom">
       <span>© {{ last_updated[-4:] }} {{ site.brand_name }}</span>
       <a href="mailto:{{ site.support_email }}">{{ site.support_email }}</a>
