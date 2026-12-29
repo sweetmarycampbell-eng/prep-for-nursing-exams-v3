@@ -2,7 +2,7 @@
 {% block portal_content %}
 <div class="student-stack printable-report">
   <section class="student-hero">
-    <p class="portal-kicker">{{ exam_attempt.track|upper }} · {{ exam_attempt.status|title }}</p>
+    <p class="portal-kicker">{{ exam_attempt.track|track_label }} · {{ exam_attempt.status|title }}</p>
     <h2>{{ exam_attempt.exam_title }} — Score Report</h2>
     <p>{{ exam_attempt.student_name or exam_attempt.student_email }} · Completed {{ exam_attempt.submitted_at or 'date unavailable' }}</p>
     <div class="student-kpis">
@@ -19,13 +19,13 @@
     <h2>Question review</h2>
     {% for question in report_questions %}
       <article class="result-question">
-        <h3>Question {{ question.question_order }}{% if question.is_unscored_pretest %} · Unscored pretest{% endif %}</h3>
-        <div class="exam-stem">{{ question.stem_html|safe }}</div>
-        <p><strong>Your answer:</strong> {{ question.selected_answer if question.selected_answer is not none else 'No answer' }}</p>
-        <p><strong>Correct answer:</strong> {{ question.correct_answer_display }}</p>
+        <h3>Question {{ question.question_order }}{% if show_pretest and question.is_unscored_pretest %} · Unscored pretest{% endif %}</h3>
+        <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+        <div class="answer-line rich-text"><strong>Your answer:</strong> {{ question.selected_answer_html }}</div>
+      <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ question.correct_answer_html }}</div>
         <p><strong>Time:</strong> {{ question.time_spent_sec or 0 }} sec{% if question.answer_change_count %} · Changed {{ question.answer_change_count }} time(s){% endif %}</p>
-        {% if question.rationale_concept %}<p><strong>Concept:</strong> {{ question.rationale_concept|render_text }}</p>{% endif %}
-        {% if question.rationale_steps %}<p><strong>Rationale:</strong> {{ question.rationale_steps|render_text }}</p>{% endif %}
+        {% if question.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ question.rationale_concept|rich_text }}</div>{% endif %}
+        {% if question.rationale_steps %}<div class="result-rationale rich-text"><strong>Rationale:</strong> {{ question.rationale_steps|rich_text }}</div>{% endif %}
       </article>
     {% endfor %}
   </section>

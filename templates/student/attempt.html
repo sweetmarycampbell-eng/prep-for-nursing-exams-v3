@@ -1,5 +1,7 @@
 {% extends "portal.html" %}
 {% block portal_content %}
+{% set first_has_passage = questions and questions[0].passage_id and questions[0].passage_body %}
+{% set any_passage = questions|selectattr('passage_body')|list|length > 0 %}
 <main class="exam-shell" data-exam-player data-attempt-id="{{ exam_attempt.id }}"
   data-mode="{{ exam_attempt.mode }}" data-deadline="{{ active_deadline or '' }}" data-remaining="{{ remaining_seconds if remaining_seconds is not none else '' }}"
   data-current-section="{{ exam_attempt.current_section_order }}"
@@ -11,11 +13,11 @@
   data-check-url="{{ url_for('student.check_answer', attempt_id=exam_attempt.id) }}"
   data-flag-url="{{ url_for('student.toggle_review_flag', attempt_id=exam_attempt.id) }}"
   data-proctor-url="{{ url_for('student.proctor_event', attempt_id=exam_attempt.id) }}"
-  data-sections="{{ sections|length }}" data-fullscreen="{{ 'true' if exam_attempt.fullscreen_proctoring else 'false' }}">
+  data-sections="{{ sections|length }}" data-has-next-section="{{ 'true' if has_next_section else 'false' }}" data-fullscreen="{{ 'true' if exam_attempt.fullscreen_proctoring else 'false' }}">
   <header class="exam-topbar">
     <div><p class="portal-kicker">{{ mode_label }} · {{ exam_attempt.exam_title }}</p><strong data-progress-label>Question 1 of {{ questions|length }}</strong></div>
     <div class="exam-topbar-actions">
-      {% if exam_attempt.mode != 'tutor' %}<span class="exam-timer" data-exam-timer aria-live="off">--:--</span>{% endif %}
+      {% if exam_attempt.mode != 'tutor' %}<span class="exam-timer" data-exam-timer aria-live="off">{{ timer_label }}</span>{% endif %}
       <span class="exam-save-status" data-exam-save-status role="status" aria-live="polite">Saved</span>
       <button class="student-button" type="button" data-player-dark-toggle aria-label="Toggle dark mode" aria-pressed="{{ 'true' if current_user.dark_mode else 'false' }}">Dark mode</button>
       <div class="exam-font-controls" role="group" aria-label="Font size">
@@ -29,15 +31,19 @@
     </div>
   </header>
 
-  <div class="exam-mobile-tabs" role="tablist" aria-label="Exam panels">
+  {% if any_passage %}
+  <div class="exam-mobile-tabs" role="tablist" aria-label="Exam panels" data-mobile-tabs {% if not first_has_passage %}hidden{% endif %}>
     <button type="button" role="tab" aria-selected="true" data-mobile-panel="question">Question</button>
     <button type="button" role="tab" aria-selected="false" data-mobile-panel="passage">Passage</button>
   </div>
+  {% endif %}
 
-  <div class="exam-workspace">
-    <aside class="exam-passage-pane" data-passage-pane aria-label="Reading passage">
-      <p class="portal-kicker">Reading passage</p><div data-active-passage><p class="portal-muted">No passage attached to this question.</p></div>
+  <div class="exam-workspace{% if not first_has_passage %} exam-workspace--single{% endif %}">
+    {% if any_passage %}
+    <aside class="exam-passage-pane" data-passage-pane aria-label="Reading passage" {% if not first_has_passage %}hidden{% endif %}>
+      <p class="portal-kicker">Reading passage</p><div class="rich-text" data-active-passage></div>
     </aside>
+    {% endif %}
     <section class="exam-question-pane" data-question-pane aria-label="Exam question">
       <div class="exam-question-list">
       {% for question in questions %}
@@ -45,19 +51,18 @@
         {% set selected = question.selected_answer %}
         {% set eliminated = question.eliminated_options %}
         <article class="exam-question" data-question-card data-question-id="{{ question.id }}"
-          data-question-type="{{ question.question_type }}" data-passage-id="{{ question.passage_id or '' }}"
+          data-question-type="{{ question.question_type }}" data-section-order="{{ question.section_order }}" data-passage-id="{{ question.passage_id or '' }}"
           data-initial-answer="{{ answer.selected_answer_json if answer and answer.selected_answer_json else '' }}"
           data-initial-eliminated="{{ answer.is_eliminated_json if answer and answer.is_eliminated_json else '[]' }}"
           data-initial-flagged="{{ answer.is_flagged if answer else 0 }}"
           {% if not loop.first %}hidden{% endif %}>
           <div class="exam-question-meta"><span>Question {{ loop.index }}</span>
-            {% if question.is_unscored_pretest %}<span class="student-badge">Unscored pretest</span>{% endif %}
             {% if question.passage_id %}<span class="student-badge">Passage-based</span>{% endif %}
           </div>
-          <div class="exam-stem">{{ question.stem_html|safe }}</div>
-          {% if question.passage_id %}
+          <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+          {% if question.passage_id and question.passage_body %}
           <template data-passage-template="{{ question.passage_id }}">
-            <h2>{{ question.passage_title or 'Reading passage' }}</h2>{{ question.passage_body|safe }}
+            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|rich_text }}
           </template>
           {% endif %}
           {% if question.question_type in ('mcq','sata') %}
@@ -68,7 +73,7 @@
                 <input type="{{ 'radio' if question.question_type == 'mcq' else 'checkbox' }}"
                   name="answer-{{ question.id }}" value="{{ option.option_key }}"
                   {% if question.question_type == 'mcq' and selected == option.option_key %}checked{% elif question.question_type == 'sata' and selected and option.option_key in selected %}checked{% endif %}>
-                <span class="exam-option-key">{{ option.option_key }}</span><span>{{ option.text_html|safe }}</span>
+                <span class="exam-option-key">{{ option.option_key }}</span><span>{{ option.text_html|inline_text }}</span>
               </label>
               <button type="button" class="exam-eliminate" data-eliminate="{{ option.option_key }}" aria-pressed="{{ 'true' if option.option_key in eliminated else 'false' }}">Strike</button>
             </div>
@@ -85,24 +90,26 @@
             {% if selected %}
               {% for key in selected %}
                 {% for option in question.options if option.option_key == key %}
-                <li draggable="true" data-ordered-key="{{ key }}"><span>{{ option.text_html|safe }}</span>
-                  <button type="button" data-move="up" aria-label="Move {{ option.text_html|striptags }} up">↑</button>
-                  <button type="button" data-move="down" aria-label="Move {{ option.text_html|striptags }} down">↓</button></li>
+                <li draggable="true" data-ordered-key="{{ key }}"><span class="exam-option-key">{{ option.option_key }}</span><span>{{ option.text_html|inline_text }}</span>
+                  <button type="button" data-move="up" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} up">↑</button>
+                  <button type="button" data-move="down" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} down">↓</button></li>
                 {% endfor %}
               {% endfor %}
               {% for option in question.options if option.option_key not in selected %}
-              <li draggable="true" data-ordered-key="{{ option.option_key }}"><span>{{ option.text_html|safe }}</span>
-                <button type="button" data-move="up" aria-label="Move {{ option.text_html|striptags }} up">↑</button>
-                <button type="button" data-move="down" aria-label="Move {{ option.text_html|striptags }} down">↓</button></li>
+              <li draggable="true" data-ordered-key="{{ option.option_key }}"><span class="exam-option-key">{{ option.option_key }}</span><span>{{ option.text_html|inline_text }}</span>
+                  <button type="button" data-move="up" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} up">↑</button>
+                  <button type="button" data-move="down" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} down">↓</button></li>
               {% endfor %}
             {% else %}
               {% for option in question.options %}
-              <li draggable="true" data-ordered-key="{{ option.option_key }}"><span>{{ option.text_html|safe }}</span>
-                <button type="button" data-move="up" aria-label="Move {{ option.text_html|striptags }} up">↑</button>
-                <button type="button" data-move="down" aria-label="Move {{ option.text_html|striptags }} down">↓</button></li>
+              <li draggable="true" data-ordered-key="{{ option.option_key }}"><span class="exam-option-key">{{ option.option_key }}</span><span>{{ option.text_html|inline_text }}</span>
+                  <button type="button" data-move="up" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} up">↑</button>
+                  <button type="button" data-move="down" aria-label="Move {{ option.option_key }}: {{ option.text_html|plain_text }} down">↓</button></li>
               {% endfor %}
             {% endif %}
           </ol>
+          <div class="exam-order-confirm"><button type="button" class="student-button" data-confirm-order {% if selected %}hidden{% endif %}>Use this order</button>
+            <span class="portal-muted" data-order-status role="status">{{ 'Order saved.' if selected else 'Move an item or choose "Use this order" to record your answer.' }}</span></div>
           {% elif question.question_type == 'hotspot' %}
           {% if question.image_url %}
           <div class="exam-hotspot" data-hotspot>
@@ -137,23 +144,31 @@
         </div>
       </nav>
       <footer class="exam-footer">
-        <button type="button" class="student-button" data-prev-question>Previous</button>
-        <button type="button" class="student-button" data-next-question>Next</button>
+        <button type="button" class="student-button" data-prev-question disabled>Previous</button>
+        <button type="button" class="student-button" data-next-question {% if questions|length < 2 %}disabled{% endif %}>Next</button>
         <button type="button" class="student-button student-button--primary" data-next-section>{{ 'Finish section' if sections|length > 1 else 'Finish exam' }}</button>
-        <form method="post" action="{{ url_for('student.submit_attempt', attempt_id=exam_attempt.id) }}" data-finish-form data-confirm="Finish this attempt now? Unanswered questions will be submitted as blank.">
+        <form method="post" action="{{ url_for('student.submit_attempt', attempt_id=exam_attempt.id) }}" data-finish-form>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="student-button" type="submit">Submit now</button>
         </form>
       </footer>
     </section>
-  </div>
   <aside class="exam-calculator" data-calculator hidden aria-label="Calculator">
+    <div class="exam-calculator-header" data-calculator-handle><strong>Calculator</strong>
+      <button type="button" data-calculator-close aria-label="Close calculator">×</button></div>
     <div class="exam-calculator-display" data-calculator-display aria-live="polite">0</div>
     <div class="exam-calculator-grid">{% for key in ['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','⌫','+'] %}
-      <button type="button" data-calc-key="{{ key }}">{{ key }}</button>{% endfor %}
+      <button type="button" data-calc-key="{{ key }}"{% if key == '⌫' %} aria-label="Backspace"{% endif %}>{{ key }}</button>{% endfor %}
       <button type="button" data-calc-clear>Clear</button><button type="button" data-calc-equals>=</button>
     </div>
   </aside>
+  </div>
 </main>
+<dialog class="student-modal" data-finish-dialog aria-labelledby="finish-dialog-title" aria-describedby="finish-dialog-body">
+  <h2 id="finish-dialog-title" data-finish-title>Finish this section?</h2>
+  <p class="portal-alert portal-alert--warning" data-finish-warning hidden></p>
+  <p id="finish-dialog-body" data-finish-body></p>
+  <div class="student-actions"><button class="student-button" type="button" data-finish-cancel autofocus>Keep working</button><button class="student-button student-button--primary" type="button" data-finish-confirm>Finish</button></div>
+</dialog>
 <dialog class="student-modal" data-player-flag-dialog aria-labelledby="player-flag-title">
   <form method="post" action="#" data-player-flag-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="attempt_id" value="{{ exam_attempt.id }}">
@@ -163,5 +178,6 @@
     <div class="student-actions"><button class="student-button student-button--primary" type="submit">Send report</button><button class="student-button" type="button" data-close-player-flag>Cancel</button></div>
   </form>
 </dialog>
-<script src="{{ url_for('static', filename='js/exam_player.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/exam_calculator.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/exam_player.js') }}?v=2" defer></script>
 {% endblock %}

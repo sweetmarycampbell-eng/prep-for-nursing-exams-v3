@@ -2,7 +2,7 @@
 {% block portal_content %}
 <div class="student-stack">
   <section class="student-hero">
-    <p class="portal-kicker">{{ active_track|upper }} practice data</p>
+    <p class="portal-kicker">{{ active_track|track_label }} practice data</p>
     <h2>Study analytics</h2>
     <p>These are estimates from your submitted practice attempts, not an official exam score.</p>
     <a class="student-button" href="{{ url_for('student.analytics_print') }}">Print weak-subtopic cheat sheet</a>

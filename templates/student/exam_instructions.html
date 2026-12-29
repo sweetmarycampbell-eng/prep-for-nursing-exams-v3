@@ -6,8 +6,6 @@
   </section>
   <section class="student-kpis" aria-label="Exam blueprint">
     <div class="student-kpi"><strong>{{ totals.total }}</strong><span>Total questions</span></div>
-    <div class="student-kpi"><strong>{{ totals.scored }}</strong><span>Scored questions</span></div>
-    <div class="student-kpi"><strong>{{ totals.unscored }}</strong><span>Unscored pretest</span></div>
     <div class="student-kpi"><strong>{{ '%.0f'|format(exam.pass_score_pct) }}%</strong><span>Pass score target</span></div>
   </section>
   <section class="student-card">
@@ -15,11 +13,10 @@
     <p>Overall time: {{ exam.duration_minutes or 'Not specified' }}{% if exam.duration_minutes %} minutes{% endif %} · Negative marking: {{ '%.2f'|format(exam.negative_marking_ratio) }} · Section navigation: {{ 'locked after each section' if not exam.allow_section_backtrack else 'backtracking allowed' }}</p>
     {% if sections %}
     <div class="portal-table-wrap"><table class="portal-table student-table">
-      <thead><tr><th>Section</th><th>Questions</th><th>Scored</th><th>Unscored</th><th>Time</th></tr></thead>
+      <thead><tr><th>Section</th><th>Questions</th><th>Time</th></tr></thead>
       <tbody>{% for section in sections %}
         <tr><td>{{ section.title or section.subject or ('Section ' ~ section.section_order) }}</td>
-          <td>{{ section.question_count }}</td><td>{{ section.question_count - section.actual_unscored }}</td>
-          <td>{{ section.actual_unscored or section.unscored_count }}</td>
+          <td>{{ section.question_count }}</td>
           <td>{{ section.duration_minutes or '—' }}{% if section.duration_minutes %} min{% endif %}</td></tr>
       {% endfor %}</tbody>
     </table></div>

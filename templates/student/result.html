@@ -44,30 +44,40 @@
     <article class="result-question">
       <header class="student-inline">
         <span class="student-badge">Question {{ loop.index }}</span>
-        {% if question.is_unscored_pretest %}<span class="student-badge">Unscored pretest</span>
-        {% elif question.is_correct %}<span class="student-badge result-correct">Correct</span>
-        {% elif question.selected_answer_json %}<span class="student-badge result-wrong">Incorrect</span>
+        {% if question.is_correct %}<span class="student-badge result-correct">Correct</span>
+        {% elif question.is_correct is not none %}<span class="student-badge result-wrong">Incorrect</span>
         {% else %}<span class="student-badge">Unanswered</span>{% endif %}
         <span class="student-badge">{{ question.time_spent_sec or 0 }} sec</span>
         {% if question.answer_change_count %}<span class="student-badge">Changed {{ question.answer_change_count }} time{{ 's' if question.answer_change_count != 1 else '' }}</span>{% endif %}
       </header>
-      <div class="exam-stem">{{ question.stem_html|safe }}</div>
-      <p><strong>Your answer:</strong> {{ question.selected_answer if question.selected_answer is not none else 'No answer' }}</p>
-      <p><strong>Correct answer:</strong> {{ question.correct_answer_display }}</p>
-      {% if question.question_type in ('mcq','sata','ordered') %}
+      <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+      <div class="answer-line rich-text"><strong>Your answer:</strong> {{ question.selected_answer_html }}</div>
+      <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ question.correct_answer_html }}</div>
+      {% if question.question_type in ('mcq','sata') %}
       <ul class="result-options">{% for option in question.options %}
-        <li class="{% if option.is_correct %}result-option-correct{% endif %}">
-          <strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}
+        {% set chosen = question.selected_answer and ((question.question_type == 'mcq' and question.selected_answer == option.option_key) or (question.question_type == 'sata' and option.option_key in question.selected_answer)) %}
+        <li class="{% if option.is_correct %}result-option-correct{% elif chosen %}result-option-wrong{% endif %}">
+          <strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}
           {% if option.is_correct %}<span class="student-badge result-correct">Correct answer</span>{% endif %}
-          {% if question.question_type == 'mcq' and question.selected_answer == option.option_key %}<span class="student-badge">Your answer</span>{% elif question.question_type in ('sata','ordered') and question.selected_answer and option.option_key in question.selected_answer %}<span class="student-badge">Your answer</span>{% endif %}
-          {% if option.distractor_rationale and not option.is_correct %}<p>{{ option.distractor_rationale|render_text }}</p>{% endif %}
+          {% if chosen %}<span class="student-badge {{ 'result-correct' if option.is_correct else 'result-wrong' }}">Your answer{{ '' if option.is_correct else ' (incorrect)' }}</span>{% endif %}
+          {% if option.distractor_rationale and not option.is_correct %}<div class="rich-text">{{ option.distractor_rationale|rich_text }}</div>{% endif %}
         </li>
       {% endfor %}</ul>
+      {% elif question.question_type == 'ordered' %}
+      <ol class="result-options result-order">{% for row in question.ordered_review %}
+        <li class="{% if row.matches %}result-option-correct{% elif row.chosen_html %}result-option-wrong{% endif %}">
+          <div class="student-inline"><strong>Position {{ row.position }}</strong>
+            {% if row.matches %}<span class="student-badge result-correct">Correct position</span>
+            {% elif row.chosen_html %}<span class="student-badge result-wrong">Wrong position</span>{% endif %}</div>
+          {% if row.chosen_html %}<div>You placed: {{ row.chosen_html }}</div>{% endif %}
+          {% if not row.matches %}<div>Correct item: {{ row.correct_html }}</div>{% endif %}
+        </li>
+      {% endfor %}</ol>
       {% endif %}
-      <p><strong>Concept:</strong> {{ question.rationale_concept|render_text }}</p>
-      <p><strong>Rationale:</strong> {{ question.rationale_steps|render_text }}</p>
-      <p><strong>Distractor notes:</strong> {{ question.distractor_notes_json|render_text }}</p>
-      <p><strong>Memory cue:</strong> {{ question.mnemonic|render_text }}</p>
+      {% if question.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ question.rationale_concept|rich_text }}</div>{% endif %}
+      {% if question.rationale_steps %}<div class="result-rationale rich-text"><strong>Rationale:</strong> {{ question.rationale_steps|rich_text }}</div>{% endif %}
+      {% if question.distractor_notes_html %}<div class="result-rationale rich-text"><strong>Distractor notes:</strong> {{ question.distractor_notes_html }}</div>{% endif %}
+      {% if question.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ question.mnemonic|rich_text }}</div>{% endif %}
       <button class="student-button" type="button" data-result-flag="{{ question.id }}">Report issue</button>
     </article>
     {% else %}<p class="student-empty">No questions were attached to this attempt.</p>{% endfor %}

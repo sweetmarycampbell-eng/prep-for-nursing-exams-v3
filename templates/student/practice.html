@@ -14,7 +14,7 @@
     {% set exams = grouped.get(subject, []) %}
     {% if exams %}
     <section class="student-card">
-      <p class="portal-kicker">{{ active_track|replace('_',' ')|upper }}</p><h2>{{ subject }}</h2>
+      <p class="portal-kicker">{{ active_track|track_label }}</p><h2>{{ subject }}</h2>
       <ul class="student-list">
         {% for exam in exams %}
         <li class="student-list-item">

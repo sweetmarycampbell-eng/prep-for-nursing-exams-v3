@@ -28,8 +28,12 @@ from flask import (
 import config
 from analytics import get_student_analytics
 from db import get_db, utcnow
+from exam_display import (
+    answer_text, format_answer, ordered_review, render_distractor_notes,
+    render_rich_text, track_label,
+)
 from grading import grade_question
-from security import is_safe_url, render_text, role_required
+from security import is_safe_url, role_required
 
 student = Blueprint("student", __name__)
 TRACKS = tuple(config.TRACK_SUBJECT_PRESETS)
@@ -154,6 +158,18 @@ def _exam_accessible(user, exam):
     if exam["is_published"] and exam["is_free"]:
         return True
     return user_has_track_access(user, exam["track"])
+
+
+def _wrong_track_response(user, exam, track, dual):
+    """Explain a cross-track exam link. Access stays denied with a 403."""
+    if exam["track"] not in TRACKS:
+        abort(403)
+    can_switch = bool(dual) and user["role"] == "student"
+    page = _render_portal(
+        "student/wrong_track.html", "Different study track", f"/student/exams/{exam['id']}",
+        user, track, dual, exam_track=exam["track"], can_switch=can_switch,
+    )
+    return page, 403
 
 
 def _track_access_info(user, track):
@@ -970,6 +986,14 @@ def _fill_blank_grading_values(question):
     return accepted, tolerance
 
 
+def _answer_display(question, options, selected=None, formatter=format_answer):
+    kind = question["question_type"]
+    accepted = _fill_blank_grading_values(question)[0] if kind == "fill_blank" else None
+    correct = formatter(kind, _expected_for_grading(question), options, is_correct_key=True,
+                        accepted=accepted, stem=question["stem_html"])
+    return correct, formatter(kind, selected, options)
+
+
 def _finalize_attempt(db, attempt, final_status):
     rows = db.execute(
         """SELECT eq.question_id,eq.points,q.question_type,q.correct_answer_json,
@@ -1064,7 +1088,7 @@ def exam_instructions(exam_id):
     if not exam or not exam["is_published"]:
         abort(404)
     if exam["track"] != track:
-        abort(403)
+        return _wrong_track_response(user, exam, track, dual)
     if not _exam_accessible(user, exam):
         flash("This exam is included with paid access for your track.", "warning")
         return redirect(url_for("public.pricing", track=track))
@@ -1225,11 +1249,14 @@ def attempt(attempt_id):
     }.get(attempt_row["mode"], "Exam")
     deadline = _parse_datetime(_attempt_deadline(attempt_row))
     remaining_seconds = max(0, math.ceil((deadline - _now()).total_seconds())) if deadline else None
+    timer_label = "{:02d}:{:02d}".format(*divmod(remaining_seconds, 60)) if remaining_seconds is not None else "No limit"
+    has_next_section = any(row["section_order"] > attempt_row["current_section_order"] for row in sections)
     return _render_portal(
         "student/attempt.html", attempt_row["exam_title"], f"/student/attempts/{attempt_id}",
         user, track, dual, exam_attempt=attempt_row, questions=questions,
         sections=sections, locked_sections=locked, mode_label=mode_label,
         active_deadline=_attempt_deadline(attempt_row), remaining_seconds=remaining_seconds,
+        timer_label=timer_label, has_next_section=has_next_section,
     )
 
 
@@ -1418,13 +1445,19 @@ def check_answer(attempt_id):
         points=row["points"], negative_marking_ratio=attempt_row["negative_marking_ratio"],
         tolerance=_fill_blank_grading_values(row)[1],
     )
+    options = get_db().execute(
+        "SELECT option_key,text_html FROM options WHERE question_id=? ORDER BY sort_order,id", (question_id,)
+    ).fetchall()
+    correct_html, _ = _answer_display(row, options, selected)
     return jsonify({
         "is_correct": grade["is_correct"],
         "correct_answer": _expected_for_grading(row),
-        "rationale_concept": str(render_text(row["rationale_concept"])),
-        "rationale_steps": str(render_text(row["rationale_steps"])),
-        "distractor_notes": str(render_text(row["distractor_notes_json"])),
-        "mnemonic": str(render_text(row["mnemonic"])),
+        "correct_answer_html": str(correct_html),
+        "rationale_concept": str(render_rich_text(row["rationale_concept"])),
+        "rationale_steps": str(render_rich_text(row["rationale_steps"])),
+        "distractor_notes": str(render_distractor_notes(
+            row["distractor_notes_json"], row["question_type"], _expected_for_grading(row))),
+        "mnemonic": str(render_rich_text(row["mnemonic"])),
     })
 
 
@@ -1698,15 +1731,6 @@ def result(attempt_id):
         item["correct_answer"] = _expected_for_grading(row)
         item["selected_answer"] = _decode_json(row["selected_answer_json"], None)
         item["first_selected"] = _decode_json(row["first_selected_json"], None)
-        if row["question_type"] == "mcq":
-            item["correct_answer_display"] = item["correct_answer"] or "Not configured"
-        elif row["question_type"] in {"sata", "ordered"}:
-            item["correct_answer_display"] = ", ".join(map(str, item["correct_answer"] or []))
-        elif row["question_type"] == "fill_blank":
-            accepted_answers, _ = _fill_blank_grading_values(row)
-            item["correct_answer_display"] = ", ".join(map(str, accepted_answers))
-        else:
-            item["correct_answer_display"] = json.dumps(item["correct_answer"], ensure_ascii=False)
         item["options"] = [
             dict(option) for option in get_db().execute(
                 """SELECT option_key,text_html,is_correct,correct_order,distractor_rationale
@@ -1714,6 +1738,12 @@ def result(attempt_id):
                 (row["id"],),
             ).fetchall()
         ]
+        item["correct_answer_html"], item["selected_answer_html"] = _answer_display(
+            row, item["options"], item["selected_answer"])
+        item["distractor_notes_html"] = render_distractor_notes(
+            row["distractor_notes_json"], row["question_type"], item["correct_answer"])
+        if row["question_type"] == "ordered":
+            item["ordered_review"] = ordered_review(item["correct_answer"], item["selected_answer"], item["options"])
         review_questions.append(item)
     sections = _attempt_sections(attempt_id)
     return _render_portal(
@@ -1761,15 +1791,13 @@ def _report_data(attempt_id):
         item = dict(row)
         item["selected_answer"] = _decode_json(item["selected_answer_json"], None)
         item["correct_answer"] = _expected_for_grading(row)
-        if item["question_type"] in {"sata", "ordered"}:
-            item["correct_answer_display"] = ", ".join(map(str, item["correct_answer"] or []))
-        elif item["question_type"] == "fill_blank":
-            accepted_answers, _ = _fill_blank_grading_values(row)
-            item["correct_answer_display"] = ", ".join(map(str, accepted_answers))
-        elif item["question_type"] == "hotspot":
-            item["correct_answer_display"] = json.dumps(item["correct_answer"], ensure_ascii=False)
-        else:
-            item["correct_answer_display"] = str(item["correct_answer"] or "")
+        options = get_db().execute(
+            "SELECT option_key,text_html FROM options WHERE question_id=? ORDER BY sort_order,id", (row["id"],)
+        ).fetchall()
+        item["correct_answer_html"], item["selected_answer_html"] = _answer_display(
+            row, options, item["selected_answer"])
+        item["correct_answer_display"], item["selected_answer_display"] = _answer_display(
+            row, options, item["selected_answer"], formatter=answer_text)
         questions.append(item)
     return viewer, attempt, questions
 
@@ -1783,6 +1811,7 @@ def attempt_report(attempt_id):
         "student/report.html", f"Score report: {attempt_row['exam_title']}",
         f"/student/attempts/{attempt_id}/report", viewer, report_track, False,
         exam_attempt=attempt_row, report_questions=questions,
+        show_pretest=viewer["role"] != "student",
     )
 
 
@@ -1844,21 +1873,20 @@ def attempt_report_pdf(attempt_id):
         Paragraph("PrepForNursingExams · Score Report", title_style),
         paragraph(attempt_row["exam_title"], heading_style),
         paragraph(f"Student: {attempt_row['student_name'] or attempt_row['student_email']}"),
-        paragraph(f"Track: {attempt_row['track']} · Mode: {attempt_row['mode']} · Status: {attempt_row['status']}"),
+        paragraph(f"Track: {track_label(attempt_row['track'])} · Mode: {attempt_row['mode']} · Status: {attempt_row['status']}"),
         paragraph(f"Score: {float(attempt_row['score_pct'] or 0):.1f}% · "
                   f"{attempt_row['correct_count']} correct of {attempt_row['scored_questions']} scored questions"),
         paragraph(f"Completed: {attempt_row['submitted_at'] or 'Not recorded'}"),
         Spacer(1, 8),
     ]
     for question in questions:
-        story.append(paragraph(
-            f"Question {question['question_order']} · "
-            f"{'Unscored pretest' if question['is_unscored_pretest'] else 'Scored'}",
-            heading_style,
-        ))
+        heading = f"Question {question['question_order']}"
+        if viewer["role"] != "student":
+            heading += f" · {'Unscored pretest' if question['is_unscored_pretest'] else 'Scored'}"
+        story.append(paragraph(heading, heading_style))
         story.append(paragraph(question["stem_html"]))
-        story.append(paragraph(f"Your answer: {question['selected_answer'] if question['selected_answer'] is not None else 'No answer'}"))
-        story.append(paragraph(f"Correct answer: {question['correct_answer_display']}"))
+        story.append(paragraph(f"Your answer: {html.escape(question['selected_answer_display'])}"))
+        story.append(paragraph(f"Correct answer: {html.escape(question['correct_answer_display'])}"))
         story.append(paragraph(f"Time spent: {question['time_spent_sec'] or 0} sec"))
         if question["rationale_concept"]:
             story.append(paragraph(f"Concept: {question['rationale_concept']}"))

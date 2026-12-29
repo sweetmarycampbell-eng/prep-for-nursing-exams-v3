@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
   {% if current_user.role == 'student' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}?v=2">
     {% if request.path.startswith('/student/attempts/') %}
-      <link rel="stylesheet" href="{{ url_for('static', filename='css/exam_player.css') }}">
+      <link rel="stylesheet" href="{{ url_for('static', filename='css/exam_player.css') }}?v=2">
     {% endif %}
   {% endif %}
 </head>

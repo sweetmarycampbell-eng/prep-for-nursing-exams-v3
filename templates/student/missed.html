@@ -26,9 +26,9 @@
       {% if item.subtopic %}<span class="student-badge">{{ item.subtopic }}</span>{% endif %}
       {% if item.is_mastered %}<span class="student-badge">Mastered</span>{% else %}<span class="student-badge">Box {{ item.leitner_box }}</span>{% endif %}
     </div>
-    <div>{{ item.stem_html|safe }}</div>
-    {% if item.rationale_concept %}<p><strong>Concept:</strong> {{ item.rationale_concept|render_text }}</p>{% endif %}
-    {% if item.rationale_steps %}<p><strong>Review:</strong> {{ item.rationale_steps|render_text }}</p>{% endif %}
+    <div class="rich-text">{{ item.stem_html|rich_text }}</div>
+    {% if item.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ item.rationale_concept|rich_text }}</div>{% endif %}
+    {% if item.rationale_steps %}<div class="result-rationale rich-text"><strong>Review:</strong> {{ item.rationale_steps|rich_text }}</div>{% endif %}
     <p class="portal-muted">Next review: {{ item.next_review_at or 'Not scheduled' }}</p>
     <button class="student-button" type="button" data-open-flag="{{ item.question_id }}">Report an issue</button>
   </article>

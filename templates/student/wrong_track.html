@@ -1,0 +1,27 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+{% set wanted = exam_track|track_label %}
+{% set current = active_track|track_label %}
+<div class="student-stack">
+  <section class="student-hero">
+    <p class="portal-kicker">{{ wanted }}</p>
+    <h2>This exam is part of {{ wanted }}.</h2>
+    {% if can_switch %}
+    <p>Your account is currently set to {{ current }}. Switch to {{ wanted }} to open this exam.</p>
+    <form method="post" action="{{ url_for('student.switch_track') }}" class="student-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="track" value="{{ exam_track }}">
+      <button class="student-button student-button--primary" type="submit">Switch to {{ wanted }}</button>
+      <a class="student-button" href="{{ url_for('student.dashboard') }}">Back to dashboard</a>
+    </form>
+    {% else %}
+    <p>Your account is set up for {{ current }}. To take this exam, add {{ wanted }} to your account or sign in with a {{ wanted }} account.</p>
+    <p>Using both tracks on one account requires active access to both {{ current }} and {{ wanted }}. Contact support if you need help adding {{ wanted }}.</p>
+    <div class="student-actions">
+      <a class="student-button student-button--primary" href="{{ url_for('public.contact') }}">Contact support</a>
+      <a class="student-button" href="{{ url_for('student.practice') }}">Go to {{ current }} practice</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

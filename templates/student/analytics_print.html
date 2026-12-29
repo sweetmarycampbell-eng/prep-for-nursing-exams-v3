@@ -2,7 +2,7 @@
 {% block portal_content %}
 <div class="student-stack printable-report">
   <section class="student-hero">
-    <p class="portal-kicker">{{ active_track|upper }} · Study sheet</p>
+    <p class="portal-kicker">{{ active_track|track_label }} · Study sheet</p>
     <h2>Weak-subtopic cheat sheet</h2>
     <p>Focus topics are based on your submitted answers and missed-question queue. Print this page for offline review.</p>
     <button class="student-button no-print" type="button" data-print-page>Print</button>
@@ -18,9 +18,9 @@
     <h2>Concepts and memory cues from missed questions</h2>
     {% for item in missed_questions %}
       <article class="result-question"><h3>{{ item.subject }}{% if item.subtopic %} · {{ item.subtopic }}{% endif %}</h3>
-        {% if item.rationale_concept %}<p><strong>Concept:</strong> {{ item.rationale_concept|render_text }}</p>{% endif %}
-        {% if item.rationale_steps %}<p><strong>Review:</strong> {{ item.rationale_steps|render_text }}</p>{% endif %}
-        {% if item.mnemonic %}<p><strong>Memory cue:</strong> {{ item.mnemonic|render_text }}</p>{% endif %}
+        {% if item.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ item.rationale_concept|rich_text }}</div>{% endif %}
+        {% if item.rationale_steps %}<div class="result-rationale rich-text"><strong>Review:</strong> {{ item.rationale_steps|rich_text }}</div>{% endif %}
+        {% if item.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ item.mnemonic|rich_text }}</div>{% endif %}
       </article>
     {% else %}<p>No missed-question notes are available for this track yet.</p>{% endfor %}
   </section>
