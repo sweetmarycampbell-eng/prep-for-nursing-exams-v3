@@ -438,6 +438,13 @@
         answerBody.innerHTML = data.correct_answer_html || "";
         answer.append(answerLabel, answerBody);
         feedback.replaceChildren(heading, answer);
+        const figure = card.querySelector('[data-content-figure="question"]');
+        if (figure) {
+          const copy = figure.cloneNode(true);
+          copy.classList.add("content-figure--compact");
+          copy.dataset.contentFigure = "feedback";
+          feedback.append(copy);
+        }
         for (const [label, html] of [
           ["Concept", data.rationale_concept],
           ["Rationale", data.rationale_steps],

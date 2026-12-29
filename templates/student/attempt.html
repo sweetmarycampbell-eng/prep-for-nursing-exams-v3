@@ -1,7 +1,8 @@
 {% extends "portal.html" %}
 {% block portal_content %}
-{% set first_has_passage = questions and questions[0].passage_id and questions[0].passage_body %}
-{% set any_passage = questions|selectattr('passage_body')|list|length > 0 %}
+{% from "student/_figure.html" import figure, question_figure, passage_figure %}
+{% set first_has_passage = questions and questions[0].passage_id and (questions[0].passage_body or questions[0].passage_image_url) %}
+{% set any_passage = questions|selectattr('passage_body')|list|length > 0 or questions|selectattr('passage_image_url')|list|length > 0 %}
 <main class="exam-shell" data-exam-player data-attempt-id="{{ exam_attempt.id }}"
   data-mode="{{ exam_attempt.mode }}" data-deadline="{{ active_deadline or '' }}" data-remaining="{{ remaining_seconds if remaining_seconds is not none else '' }}"
   data-current-section="{{ exam_attempt.current_section_order }}"
@@ -60,9 +61,10 @@
             {% if question.passage_id %}<span class="student-badge">Passage-based</span>{% endif %}
           </div>
           <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
-          {% if question.passage_id and question.passage_body %}
+          {{ question_figure(question) }}
+          {% if question.passage_id and (question.passage_body or question.passage_image_url) %}
           <template data-passage-template="{{ question.passage_id }}">
-            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|rich_text }}
+            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|rich_text }}{{ passage_figure(question) }}
           </template>
           {% endif %}
           {% if question.question_type in ('mcq','sata') %}
@@ -113,9 +115,10 @@
           {% elif question.question_type == 'hotspot' %}
           {% if question.image_url %}
           <div class="exam-hotspot" data-hotspot>
-            <img src="{{ question.image_url }}" alt="Question diagram. Click the image to place your answer." draggable="false">
+            <img src="{{ question.image_url }}" alt="{{ (question.image_alt ~ ' Click the image to place your answer.') if question.image_alt else 'Question diagram. Click the image to place your answer.' }}" draggable="false">
             <span class="exam-hotspot-pin" data-hotspot-pin {% if selected %}style="left:{{ selected.x }}%;top:{{ selected.y }}%"{% endif %}></span>
           </div>
+          {% if question.image_caption %}<p class="content-figure__caption">{{ question.image_caption }}</p>{% endif %}
           <p class="portal-muted">Click or tap the diagram to place your answer point.</p>
           {% else %}<p class="portal-alert portal-alert--warning">The image for this question is unavailable. Please flag the issue.</p>{% endif %}
           {% endif %}
@@ -179,5 +182,5 @@
   </form>
 </dialog>
 <script src="{{ url_for('static', filename='js/exam_calculator.js') }}?v=1" defer></script>
-<script src="{{ url_for('static', filename='js/exam_player.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='js/exam_player.js') }}?v=3" defer></script>
 {% endblock %}
