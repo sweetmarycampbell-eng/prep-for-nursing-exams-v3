@@ -15,14 +15,12 @@
   const queuedCards = new Set();
   let activeIndex = 0;
   let saving = false;
+  let saveChain = Promise.resolve(true);
+  let finishing = false;
   let lastServerStatus = 0;
   let serverRemaining = player.dataset.remaining === "" ? null : Number(player.dataset.remaining);
   let serverRemainingSyncedAt = performance.now();
   let expiryCheckStarted = false;
-  let calcAccumulator = null;
-  let calcOperator = null;
-  let calcWaiting = true;
-  let calcValue = "0";
   let dragSource = null;
 
   const updateStatus = (value) => {
@@ -49,6 +47,7 @@
     if (type === "mcq") return card.querySelector('input[type="radio"]:checked')?.value ?? null;
     if (type === "sata") return [...card.querySelectorAll('input[type="checkbox"]:checked')].map((input) => input.value).sort();
     if (type === "fill_blank") return card.querySelector("[data-fill-answer]")?.value ?? null;
+    if (type === "ordered" && card.dataset.orderTouched !== "true") return null;
     if (type === "ordered") return [...card.querySelectorAll("[data-ordered-key]")].map((item) => item.dataset.orderedKey);
     if (type === "hotspot") {
       const pin = card.querySelector("[data-hotspot-pin]");
@@ -73,18 +72,28 @@
     button.setAttribute("aria-pressed", String(flagged));
     button.textContent = flagged ? "Flagged for review" : "Flag for review";
   };
+  const passagePane = player.querySelector("[data-passage-pane]");
+  const mobileTabs = player.querySelector("[data-mobile-tabs]");
+  const prevButton = player.querySelector("[data-prev-question]");
+  const nextButton = player.querySelector("[data-next-question]");
+  const setMobilePanel = (panel) => {
+    workspace.dataset.mobilePanel = panel;
+    player.querySelectorAll("[data-mobile-panel]").forEach((tab) => {
+      tab.setAttribute("aria-selected", String(tab.dataset.mobilePanel === panel));
+    });
+  };
   const showPassage = (card) => {
-    if (!passage) return;
-    passage.replaceChildren();
     const passageId = card.dataset.passageId;
     const template = passageId
       ? [...card.querySelectorAll("[data-passage-template]")].find((item) => item.dataset.passageTemplate === passageId)
       : null;
-    if (!template) {
-      const empty = document.createElement("p");
-      empty.className = "portal-muted";
-      empty.textContent = "No passage attached to this question.";
-      passage.append(empty);
+    const available = Boolean(template && passage);
+    workspace.classList.toggle("exam-workspace--single", !available);
+    if (passagePane) passagePane.hidden = !available;
+    if (mobileTabs) mobileTabs.hidden = !available;
+    if (passage) passage.replaceChildren();
+    if (!available) {
+      setMobilePanel("question");
       return;
     }
     passage.append(template.content.cloneNode(true));
@@ -97,6 +106,8 @@
     });
     navButtons.forEach((button, buttonIndex) => button.setAttribute("aria-current", String(buttonIndex === activeIndex)));
     if (progress) progress.textContent = `Question ${activeIndex + 1} of ${cards.length}`;
+    if (prevButton) prevButton.disabled = activeIndex === 0;
+    if (nextButton) nextButton.disabled = activeIndex === cards.length - 1;
     setFlagButton(currentCard());
     showPassage(currentCard());
   };
@@ -108,6 +119,7 @@
       const input = card.querySelector("[data-fill-answer]");
       if (input) input.value = initialAnswer;
     }
+    if (card.dataset.questionType === "ordered" && hasAnswer(initialAnswer)) card.dataset.orderTouched = "true";
     for (const button of card.querySelectorAll("[data-eliminate]")) {
       const selected = initialEliminated.includes(button.dataset.eliminate);
       button.setAttribute("aria-pressed", String(selected));
@@ -119,7 +131,7 @@
     }
   });
 
-  const save = async (card = currentCard()) => {
+  const sendSave = async (card) => {
     if (!card || saving) {
       if (card) queuedCards.add(card);
       return false;
@@ -172,8 +184,22 @@
       }
     }
   };
+  // Saves run one after another, so awaiting save() means this card's
+  // latest answer has reached the server.
+  const save = (card = currentCard()) => {
+    if (!card) return Promise.resolve(false);
+    window.clearTimeout(card._saveTimer);
+    card._saveTimer = null;
+    saveChain = saveChain.then(() => sendSave(card)).catch(() => false);
+    return saveChain;
+  };
+  const flushSaves = async () => {
+    cards.forEach((card) => { if (card._saveTimer) save(card); });
+    return save(currentCard());
+  };
   const scheduleSave = (card = currentCard()) => {
     window.clearTimeout(card._saveTimer);
+    setNavigatorState(card, cards.indexOf(card));
     card._saveTimer = window.setTimeout(() => save(card), 350);
   };
 
@@ -187,7 +213,9 @@
   document.querySelector("[data-close-player-flag]")?.addEventListener("click", () => {
     document.querySelector("[data-player-flag-dialog]")?.close();
   });
-  player.querySelector("[data-open-current-issue]")?.addEventListener("click", () => openFlagDialog(currentCard()));
+  player.querySelectorAll("[data-open-current-issue]").forEach((button) => {
+    button.addEventListener("click", () => openFlagDialog(currentCard()));
+  });
 
   player.querySelector("[data-toggle-flag]")?.addEventListener("click", async () => {
     const card = currentCard();
@@ -244,6 +272,20 @@
     });
   });
 
+  const touchOrder = (card) => {
+    card.dataset.orderTouched = "true";
+    const confirm = card.querySelector("[data-confirm-order]");
+    const status = card.querySelector("[data-order-status]");
+    if (confirm) confirm.hidden = true;
+    if (status) status.textContent = "Order saved.";
+  };
+  player.querySelectorAll("[data-confirm-order]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const card = button.closest("[data-question-card]");
+      touchOrder(card);
+      scheduleSave(card);
+    });
+  });
   player.querySelectorAll("[data-ordered-list]").forEach((list) => {
     list.addEventListener("click", (event) => {
       const button = event.target.closest("[data-move]");
@@ -254,6 +296,7 @@
       } else if (button.dataset.move === "down" && item.nextElementSibling) {
         list.insertBefore(item.nextElementSibling, item);
       }
+      touchOrder(list.closest("[data-question-card]"));
       scheduleSave(list.closest("[data-question-card]"));
     });
     list.addEventListener("dragstart", (event) => {
@@ -272,6 +315,7 @@
       const rect = target.getBoundingClientRect();
       list.insertBefore(dragSource, event.clientY < rect.top + rect.height / 2 ? target : target.nextElementSibling);
       dragSource = null;
+      touchOrder(list.closest("[data-question-card]"));
       scheduleSave(list.closest("[data-question-card]"));
     });
     list.addEventListener("dragend", () => { dragSource = null; });
@@ -279,7 +323,7 @@
 
   const goTo = async (index) => {
     if (index < 0 || index >= cards.length || index === activeIndex) return;
-    await save(currentCard());
+    await flushSaves();
     render(index);
   };
   player.querySelector("[data-exit-exam]")?.addEventListener("click", async (event) => {
@@ -288,7 +332,7 @@
     if (!window.confirm("Leave this attempt? Your answers are saved as you go, and you can resume it from history.")) {
       return;
     }
-    const saved = await save(currentCard());
+    const saved = await flushSaves();
     if (saved) window.location.assign(destination);
   });
   player.querySelector("[data-prev-question]")?.addEventListener("click", () => goTo(activeIndex - 1));
@@ -303,48 +347,77 @@
   });
   render(0);
 
-  player.querySelector("[data-next-section]")?.addEventListener("click", async () => {
-    await save(currentCard());
-    updateStatus("saving");
+  const finishDialog = document.querySelector("[data-finish-dialog]");
+  const confirmFinish = (submitAll) => {
+    const advances = !submitAll && player.dataset.hasNextSection === "true";
+    const locked = player.dataset.lockedSections === "true";
+    const scope = advances && locked ? cards.filter((card) => card.dataset.sectionOrder === player.dataset.currentSection) : cards;
+    const unanswered = scope.filter((card) => !hasAnswer(answerFor(card))).length;
+    const where = advances && locked ? "in this section" : "in this exam";
+    const warning = unanswered
+      ? "You have " + unanswered + " unanswered question" + (unanswered === 1 ? "" : "s") + " " + where + "."
+      : "";
+    const title = advances ? "Finish this section?" : "Submit this exam?";
+    const body = advances
+      ? (locked ? "You will move to the next section and cannot return to this one." : "You will move to the next section.")
+      : "This submits your exam for scoring. You cannot change your answers afterwards.";
+    if (!finishDialog || typeof finishDialog.showModal !== "function") {
+      return Promise.resolve(window.confirm([title, warning, body].filter(Boolean).join("\n\n")));
+    }
+    const warningBox = finishDialog.querySelector("[data-finish-warning]");
+    const confirmButton = finishDialog.querySelector("[data-finish-confirm]");
+    const cancelButton = finishDialog.querySelector("[data-finish-cancel]");
+    finishDialog.querySelector("[data-finish-title]").textContent = title;
+    finishDialog.querySelector("[data-finish-body]").textContent = body;
+    warningBox.textContent = warning;
+    warningBox.hidden = !warning;
+    confirmButton.textContent = advances ? "Go to next section" : "Submit exam";
+    return new Promise((resolve) => {
+      let confirmed = false;
+      confirmButton.onclick = () => { confirmed = true; finishDialog.close(); };
+      cancelButton.onclick = () => finishDialog.close();
+      finishDialog.addEventListener("close", () => resolve(confirmed), { once: true });
+      finishDialog.showModal();
+    });
+  };
+  const finish = async (url) => {
+    if (finishing) return;
+    finishing = true;
     try {
-      const response = await fetch(player.dataset.nextUrl, {
-        method: "POST", headers: { "X-CSRFToken": csrf, Accept: "application/json" }, credentials: "same-origin"
+      if (!(await confirmFinish(url === player.dataset.submitUrl))) return;
+      const saved = await flushSaves();
+      if (!saved && !window.confirm("Your latest answer could not be saved. Continue anyway?")) return;
+      updateStatus("saving");
+      const response = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf, Accept: "application/json" },
+        credentials: "same-origin", body: "{}"
       });
       const data = await response.json();
       if (response.status === 410 && data.result_url) return window.location.assign(data.result_url);
-      if (!response.ok) throw new Error(data.error || "Could not continue to the next section.");
+      if (!response.ok) throw new Error(data.error || "Could not finish this section.");
       if (data.result_url) return window.location.assign(data.result_url);
       if (data.next_url) return window.location.assign(data.next_url);
     } catch (error) {
       updateStatus("offline");
       console.warn(error.message);
+    } finally {
+      finishing = false;
     }
-  });
-
-  player.querySelector("[data-finish-form]")?.addEventListener("submit", async (event) => {
+  };
+  player.querySelector("[data-next-section]")?.addEventListener("click", () => finish(player.dataset.nextUrl));
+  player.querySelector("[data-finish-form]")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!window.confirm(event.currentTarget.dataset.confirm)) return;
-    await save(currentCard());
-    const form = event.currentTarget;
-    const response = await fetch(form.action, {
-      method: "POST",
-      body: new FormData(form),
-      credentials: "same-origin",
-      headers: { Accept: "application/json" }
-    });
-    if (!response.ok) {
-      updateStatus("offline");
-      return;
-    }
-    const data = await response.json();
-    window.location.assign(data.result_url);
+    finish(player.dataset.submitUrl);
   });
-
   player.querySelectorAll("[data-check-answer]").forEach((button) => {
     button.addEventListener("click", async () => {
       const card = button.closest("[data-question-card]");
-      await save(card);
+      const feedback = card.querySelector("[data-tutor-feedback]");
+      if (button.disabled) return;
+      if (card.dataset.questionType === "ordered") touchOrder(card);
+      button.disabled = true;
       try {
+        if (!(await save(card))) throw new Error("Your answer could not be saved. Please try again.");
         const response = await fetch(player.dataset.checkUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
@@ -353,13 +426,17 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not check the answer.");
-        const feedback = card.querySelector("[data-tutor-feedback]");
         feedback.hidden = false;
         feedback.dataset.correct = String(data.is_correct);
         const heading = document.createElement("h3");
         heading.textContent = data.is_correct ? "Correct" : "Review this answer";
-        const answer = document.createElement("p");
-        answer.textContent = `Correct answer: ${JSON.stringify(data.correct_answer)}`;
+        const answer = document.createElement("div");
+        answer.className = "answer-line rich-text";
+        const answerLabel = document.createElement("strong");
+        answerLabel.textContent = "Correct answer: ";
+        const answerBody = document.createElement("span");
+        answerBody.innerHTML = data.correct_answer_html || "";
+        answer.append(answerLabel, answerBody);
         feedback.replaceChildren(heading, answer);
         for (const [label, html] of [
           ["Concept", data.rationale_concept],
@@ -372,26 +449,28 @@
           const title = document.createElement("h4");
           title.textContent = label;
           const content = document.createElement("div");
+          content.className = "rich-text";
           content.innerHTML = html;
           section.append(title, content);
           feedback.append(section);
         }
       } catch (error) {
-        updateStatus("offline");
         console.warn(error.message);
+        const message = document.createElement("p");
+        message.textContent = error.message || "Could not check the answer.";
+        delete feedback.dataset.correct;
+        feedback.replaceChildren(message);
+        feedback.hidden = false;
+      } finally {
+        button.disabled = false;
       }
     });
   });
 
   player.querySelectorAll("[data-mobile-panel]").forEach((button) => {
-    button.addEventListener("click", () => {
-      workspace.dataset.mobilePanel = button.dataset.mobilePanel;
-      player.querySelectorAll("[data-mobile-panel]").forEach((tab) => {
-        tab.setAttribute("aria-selected", String(tab === button));
-      });
-    });
+    button.addEventListener("click", () => setMobilePanel(button.dataset.mobilePanel));
   });
-  workspace.dataset.mobilePanel = "question";
+  setMobilePanel("question");
 
   const playerDarkToggle = player.querySelector("[data-player-dark-toggle]");
   playerDarkToggle?.addEventListener("click", () => {
@@ -408,63 +487,78 @@
     });
   }
 
-  player.querySelector("[data-calculator-toggle]")?.addEventListener("click", (event) => {
-    const calc = player.querySelector("[data-calculator]");
-    if (!calc) return;
-    calc.hidden = !calc.hidden;
-    event.currentTarget.setAttribute("aria-expanded", String(!calc.hidden));
-    if (!calc.hidden) calc.querySelector("button")?.focus();
-  });
+  const calc = player.querySelector("[data-calculator]");
+  const calcToggle = player.querySelector("[data-calculator-toggle]");
+  const calculator = window.ExamCalculator ? window.ExamCalculator.createCalculator() : null;
   const calcDisplay = player.querySelector("[data-calculator-display]");
-  const showCalc = () => { if (calcDisplay) calcDisplay.textContent = calcValue; };
-  const applyCalc = (operator, left, right) => {
-    if (operator === "+") return left + right;
-    if (operator === "−") return left - right;
-    if (operator === "×") return left * right;
-    if (operator === "÷") return right === 0 ? NaN : left / right;
-    return right;
+  const showCalc = () => { if (calcDisplay && calculator) calcDisplay.textContent = calculator.display(); };
+  const dockCalc = () => {
+    calc.classList.remove("is-floating");
+    calc.style.left = calc.style.top = "";
+    workspace.classList.toggle("has-calculator", !calc.hidden);
   };
-  player.querySelectorAll("[data-calc-key]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const key = button.dataset.calcKey;
-      if ("0123456789.".includes(key) && key.length === 1) {
-        if (calcWaiting) {
-          calcValue = key === "." ? "0." : key;
-          calcWaiting = false;
-        } else if (key !== "." || !calcValue.includes(".")) calcValue += key;
-      } else {
-        const operator = key === "÷" ? "÷" : key === "×" ? "×" : key === "−" ? "−" : key;
-        if (calcAccumulator !== null && calcOperator && !calcWaiting) {
-          calcAccumulator = applyCalc(calcOperator, calcAccumulator, Number(calcValue));
-          calcValue = Number.isFinite(calcAccumulator) ? String(calcAccumulator) : "Error";
-        } else if (calcAccumulator === null) calcAccumulator = Number(calcValue);
-        calcOperator = operator;
-        calcWaiting = true;
-      }
+  const setCalcOpen = (open) => {
+    if (!calc) return;
+    calc.hidden = !open;
+    calcToggle?.setAttribute("aria-expanded", String(open));
+    dockCalc();
+    if (open) calc.querySelector("[data-calc-key]")?.focus();
+    else calcToggle?.focus();
+  };
+  calcToggle?.addEventListener("click", () => setCalcOpen(calc?.hidden));
+  player.querySelector("[data-calculator-close]")?.addEventListener("click", () => setCalcOpen(false));
+  if (calc && calculator) {
+    calc.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.calcKey) calculator.press(button.dataset.calcKey);
+      else if (button.hasAttribute("data-calc-clear")) calculator.clear();
+      else if (button.hasAttribute("data-calc-equals")) calculator.equals();
+      else return;
       showCalc();
     });
-  });
-  player.querySelector("[data-calc-equals]")?.addEventListener("click", () => {
-    if (calcAccumulator !== null && calcOperator && Number.isFinite(Number(calcValue))) {
-      calcAccumulator = applyCalc(calcOperator, calcAccumulator, Number(calcValue));
-      calcValue = Number.isFinite(calcAccumulator) ? String(calcAccumulator) : "Error";
-      calcOperator = null;
-      calcWaiting = true;
+    calc.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Escape") setCalcOpen(false);
+      else if (/^[0-9.+\-*/]$/.test(event.key)) calculator.press(event.key);
+      else if (event.key === "Backspace") calculator.backspace();
+      else if (event.key === "=" || (event.key === "Enter" && event.target === calc)) calculator.equals();
+      else return;
+      event.preventDefault();
       showCalc();
-    }
-  });
-  player.querySelector("[data-calc-clear]")?.addEventListener("click", () => {
-    calcValue = "0"; calcAccumulator = null; calcOperator = null; calcWaiting = true; showCalc();
-  });
-  player.querySelector('[data-calc-key="⌫"]')?.addEventListener("click", () => {
-    if (!calcWaiting && calcValue.length > 1) calcValue = calcValue.slice(0, -1);
-    else calcValue = "0";
-    showCalc();
-  });
+    });
+    const handle = calc.querySelector("[data-calculator-handle]");
+    let drag = null;
+    handle?.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button") || event.pointerType === "touch") return;
+      const rect = calc.getBoundingClientRect();
+      drag = { x: event.clientX - rect.left, y: event.clientY - rect.top, startX: event.clientX, startY: event.clientY };
+      handle.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    handle?.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      if (!calc.classList.contains("is-floating")) {
+        if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) < 6) return;
+        calc.classList.add("is-floating");
+        workspace.classList.remove("has-calculator");
+      }
+      const left = Math.max(0, Math.min(window.innerWidth - calc.offsetWidth, event.clientX - drag.x));
+      const top = Math.max(0, Math.min(window.innerHeight - calc.offsetHeight, event.clientY - drag.y));
+      calc.style.left = left + "px";
+      calc.style.top = top + "px";
+    });
+    const endDrag = () => { drag = null; };
+    handle?.addEventListener("pointerup", endDrag);
+    handle?.addEventListener("pointercancel", endDrag);
+    window.addEventListener("resize", () => { if (calc.classList.contains("is-floating")) dockCalc(); });
+  }
 
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
+    if (document.querySelector("dialog[open]")) return;
+    if (calc && calc.contains(target)) return;
     if (target instanceof HTMLElement && (target.matches("input,textarea,select") || target.isContentEditable)) return;
     const key = event.key.toLowerCase();
     if (["1", "2", "3", "4", "a", "b", "c", "d"].includes(key)) {
@@ -485,7 +579,7 @@
     const card = currentCard();
     elapsed.set(card, (elapsed.get(card) || 0) + 1);
     const seconds = elapsed.get(card) || 0;
-    if (seconds >= 10) save(card);
+    if (seconds >= 10 && !saving) save(card);
   }, 1000);
   window.addEventListener("online", () => save(currentCard()));
   window.setInterval(async () => {
@@ -506,7 +600,7 @@
       updateStatus("offline");
     }
   }, 15000);
-  window.setInterval(() => {
+  const tick = () => {
     if (!timer || serverRemaining === null || Number.isNaN(serverRemaining)) return;
     const remaining = Math.max(0, Math.ceil(serverRemaining - (performance.now() - serverRemainingSyncedAt) / 1000));
     timer.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
@@ -520,7 +614,9 @@
         .catch(() => updateStatus("offline"))
         .finally(() => { expiryCheckStarted = false; });
     }
-  }, 1000);
+  };
+  tick();
+  window.setInterval(tick, 1000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden" && player.dataset.mode === "simulation") {
       fetch(player.dataset.proctorUrl, {

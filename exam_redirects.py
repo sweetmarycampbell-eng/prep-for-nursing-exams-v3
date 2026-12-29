@@ -79,5 +79,6 @@ def exam_entry_links(exam_id, track, active_track=None):
         return {"start": login if signed_in else register, "login": login}
     target = exam_path(exam_id)
     if signed_in:
-        return {"start": target if active_track == track else login, "login": login}
+        # A signed-in student on another track gets an explanation on the exam page.
+        return {"start": target if active_track in ("teas7", "hesi_a2") or active_track == track else login, "login": login}
     return {"start": "{}&next={}".format(register, target), "login": "{}&next={}".format(login, target)}

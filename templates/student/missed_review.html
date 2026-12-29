@@ -19,9 +19,9 @@
     <section class="student-card" role="status">
       <h2>{% if review_result.correct %}Correct — now in Box {{ review_result.new_box }}{% else %}Not quite — returned to Box 1{% endif %}</h2>
       {% if review_result.mastered %}<p>This question is mastered and has left your due queue.</p>{% endif %}
-      {% if review_result.rationale_concept %}<p><strong>Concept:</strong> {{ review_result.rationale_concept|render_text }}</p>{% endif %}
-      {% if review_result.rationale_steps %}<p><strong>Rationale:</strong> {{ review_result.rationale_steps|render_text }}</p>{% endif %}
-      {% if review_result.mnemonic %}<p><strong>Memory cue:</strong> {{ review_result.mnemonic|render_text }}</p>{% endif %}
+      {% if review_result.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ review_result.rationale_concept|rich_text }}</div>{% endif %}
+      {% if review_result.rationale_steps %}<div class="result-rationale rich-text"><strong>Rationale:</strong> {{ review_result.rationale_steps|rich_text }}</div>{% endif %}
+      {% if review_result.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ review_result.mnemonic|rich_text }}</div>{% endif %}
       <p class="student-badge">{% if review_result.mastered %}Mastered{% else %}Box {{ review_result.new_box }}{% endif %}</p>
       <a class="student-button student-button--primary" href="{{ url_for('student.missed_review',subject=subject) }}">Continue daily review</a>
     </section>
@@ -39,14 +39,14 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="queue_id" value="{{ question.queue_id }}">
       <input type="hidden" name="answer_json" value="">
-      <div class="exam-stem">{{ question.stem_html|safe }}</div>
+      <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
       {% if question.question_type in ('mcq','sata') %}
         <fieldset class="exam-options">
           <legend>{% if question.question_type == 'sata' %}Select all that apply{% else %}Choose one answer{% endif %}</legend>
           {% for option in question.options %}
             <label class="exam-option">
               <input type="{{ 'checkbox' if question.question_type == 'sata' else 'radio' }}" name="answer" value="{{ option.option_key }}">
-              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}</span>
+              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}</span>
             </label>
           {% endfor %}
         </fieldset>
@@ -57,7 +57,7 @@
         <ol class="leitner-order-list" data-order-list>
           {% for option in question.options %}
             <li data-order-key="{{ option.option_key }}">
-              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}</span>
+              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}</span>
               <span class="student-actions">
                 <button class="student-button" type="button" data-order-up aria-label="Move {{ option.option_key }} up">Up</button>
                 <button class="student-button" type="button" data-order-down aria-label="Move {{ option.option_key }} down">Down</button>

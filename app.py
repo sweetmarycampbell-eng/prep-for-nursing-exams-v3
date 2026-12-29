@@ -5,6 +5,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
 from db import close_db, get_db, init_db
+from exam_display import register_filters
 from extensions import csrf, limiter
 from security import render_text, validate_single_session
 
@@ -40,6 +41,7 @@ def create_app(test_config=None):
     limiter.init_app(app)
 
     app.jinja_env.filters["render_text"] = render_text
+    register_filters(app)
     app.teardown_appcontext(close_db)
     from routes.public import public
     from routes.auth import auth

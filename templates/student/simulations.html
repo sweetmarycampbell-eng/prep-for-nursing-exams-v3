@@ -12,11 +12,10 @@
     <h2>{{ exam.title }}</h2><p>{{ exam.question_count }} questions{% if exam.duration_minutes %} · {{ exam.duration_minutes }} minutes{% endif %}</p>
     {% if sections.get(exam.id) %}
     <div class="portal-table-wrap"><table class="portal-table student-table">
-      <thead><tr><th>Section</th><th>Questions</th><th>Time</th><th>Unscored</th></tr></thead>
+      <thead><tr><th>Section</th><th>Questions</th><th>Time</th></tr></thead>
       <tbody>{% for section in sections[exam.id] %}
         <tr><td>{{ section.title or section.subject or ('Section ' ~ section.section_order) }}</td>
-          <td>{{ section.question_count }}</td><td>{{ section.duration_minutes or '—' }}{% if section.duration_minutes %} min{% endif %}</td>
-          <td>{{ section.actual_unscored or section.unscored_count }}</td></tr>
+          <td>{{ section.question_count }}</td><td>{{ section.duration_minutes or '—' }}{% if section.duration_minutes %} min{% endif %}</td></tr>
       {% endfor %}</tbody>
     </table></div>
     {% else %}<p class="student-empty">Section details will appear when the blueprint is ready.</p>{% endif %}
