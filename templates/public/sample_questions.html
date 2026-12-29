@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block body_class %}track-page track-page--teas sample-page{% endblock %}
 {% block content %}
-{% set cta_url = '/login?track=teas7' if session.get('user_id') else '/register?track=teas7' %}
+{% set cta_url = links.start %}
 {% set cta_text = 'Take the full free ' ~ page.full_test_count ~ '-question ' ~ page.subject ~ ' practice test' %}
 <section class="page-hero page-hero--compact container"><div class="page-hero-copy">
   <p class="eyebrow"><span><a href="{{ url_for('public.teas7') }}">ATI TEAS 7</a> · Free sample questions</span></p>
   <h1>{{ page.heading }}</h1>
   <p class="hero-lede">{{ page.intro }}</p>
   <div class="hero-actions"><a class="button button--teas" href="{{ cta_url }}">{{ cta_text }}</a></div>
-  {% if not session.get('user_id') %}<p class="hero-note">Free account required for the full test. Already have an account? <a href="/login?track=teas7">Log in</a></p>{% endif %}
+  {% if not session.get('user_id') %}<p class="hero-note">Free account required for the full test. Already have an account? <a href="{{ links.login }}">Log in</a></p>{% endif %}
 </div></section>
 
 <section class="section container sample-body" aria-label="{{ page.subject }} practice questions">

@@ -31,7 +31,7 @@
       </form>
       <div class="auth-form-links">
         <a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
-        <a href="{{ url_for('auth.register', track=track) }}">Create an account</a>
+        <a href="{{ url_for('auth.register', track=track, next=register_next or None) }}">Create an account</a>
       </div>
     </div>
   </div>

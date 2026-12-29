@@ -17,6 +17,7 @@
       <form class="auth-form" method="post" action="{{ url_for('auth.register') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="ref" value="{{ ref_code }}">
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
         <fieldset class="auth-track-picker">
           <legend class="search-label">Choose an exam track</legend>
           <div class="auth-track-option auth-track-option--teas">
@@ -42,7 +43,7 @@
         </label>
         <button class="button button--teas" type="submit">Create free account</button>
       </form>
-      <div class="auth-form-links"><a href="{{ url_for('auth.login', track=track) }}">Already have an account? Log in</a></div>
+      <div class="auth-form-links"><a href="{{ url_for('auth.login', track=track, next=next_url or None) }}">Already have an account? Log in</a></div>
     </div>
   </div>
 </section>
