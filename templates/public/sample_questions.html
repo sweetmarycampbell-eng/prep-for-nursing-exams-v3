@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block body_class %}track-page track-page--teas sample-page{% endblock %}
+{% block content %}
+{% set cta_url = '/login?track=teas7' if session.get('user_id') else '/register?track=teas7' %}
+{% set cta_text = 'Take the full free ' ~ page.full_test_count ~ '-question ' ~ page.subject ~ ' practice test' %}
+<section class="page-hero page-hero--compact container"><div class="page-hero-copy">
+  <p class="eyebrow"><span><a href="{{ url_for('public.teas7') }}">ATI TEAS 7</a> · Free sample questions</span></p>
+  <h1>{{ page.heading }}</h1>
+  <p class="hero-lede">{{ page.intro }}</p>
+  <div class="hero-actions"><a class="button button--teas" href="{{ cta_url }}">{{ cta_text }}</a></div>
+  {% if not session.get('user_id') %}<p class="hero-note">Free account required for the full test. Already have an account? <a href="/login?track=teas7">Log in</a></p>{% endif %}
+</div></section>
+
+<section class="section container sample-body" aria-label="{{ page.subject }} practice questions">
+  {% for group in page.groups %}
+  {% if group.passage %}
+  <article class="card sample-passage">
+    <p class="eyebrow">Read the passage for questions {{ group.questions[0].number }}–{{ group.questions[-1].number }}</p>
+    <h2>{{ group.passage_title }}</h2>
+    {{ group.passage|render_text }}
+  </article>
+  {% endif %}
+  {% for item in group.questions %}
+  <article class="card sample-question" id="question-{{ item.number }}">
+    <span class="track-kicker">{{ item.topic }}</span>
+    <h2>Question {{ item.number }}</h2>
+    <div class="sample-stem">{{ item.stem|render_text }}</div>
+    <ol class="sample-options" type="A">
+      {% for option in item.options %}<li><span class="sample-option-key">{{ option.letter }}</span><span>{{ option.text }}</span></li>{% endfor %}
+    </ol>
+    <details class="sample-answer">
+      <summary>Show answer<span class="sr-only"> to question {{ item.number }}</span></summary>
+      <p class="sample-correct"><strong>Correct answer: {{ item.answer_letter }}. {{ item.answer }}</strong></p>
+      {{ item.explanation|render_text }}
+    </details>
+  </article>
+  {% endfor %}
+  {% endfor %}
+</section>
+
+<section class="section section--soft"><div class="container final-cta">
+  <p class="eyebrow">Keep practicing</p>
+  <h2>Ready for the full {{ page.subject }} test?</h2>
+  <p>{{ page.full_test_count }} questions in {{ page.minutes }} minutes, with explanations and a score when you finish.</p>
+  <div class="hero-actions"><a class="button button--teas" href="{{ cta_url }}">{{ cta_text }}</a></div>
+  <div class="track-picker-inline sample-more">
+    <span>More free TEAS 7 questions:</span>
+    {% for other_slug, other in sample_pages.items() if other_slug != slug %}<a href="{{ url_for('public.sample_questions', slug=other_slug) }}">{{ other.subject }}</a>{% endfor %}
+    <a href="{{ url_for('public.free_practice', track='teas7') }}">All free practice</a>
+  </div>
+</div></section>
+{% endblock %}

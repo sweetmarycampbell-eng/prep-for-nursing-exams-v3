@@ -1,0 +1,1100 @@
+{
+  "science": {
+    "subject": "Science",
+    "db_subject": "Science",
+    "full_test_count": 50,
+    "minutes": 60,
+    "title": "Free TEAS 7 Science Practice Questions with Answers",
+    "description": "Try 10 free TEAS 7 Science practice questions with answers and explanations covering anatomy, biology, chemistry, and scientific reasoning.",
+    "intro": "These free TEAS 7 Science practice questions cover anatomy and physiology, biology, chemistry, and scientific reasoning. Choose your answer first, then open the explanation to check your reasoning. When you're ready for more, the full timed test is free with an account.",
+    "heading": "Free TEAS 7 Science Practice Questions with Answers",
+    "groups": [
+      {
+        "passage_title": "",
+        "passage": "",
+        "questions": [
+          {
+            "number": 1,
+            "topic": "Human Anatomy and Physiology",
+            "stem": "A radiologist orders a diagnostic scan that separates the body into anterior (front) and posterior (back) sections. Which anatomical plane is used to obtain this view?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Transverse plane"
+              },
+              {
+                "letter": "B",
+                "text": "Coronal plane"
+              },
+              {
+                "letter": "C",
+                "text": "Midsagittal plane"
+              },
+              {
+                "letter": "D",
+                "text": "Oblique plane"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "Coronal plane",
+            "explanation": "Anatomical planes provide standardized reference slices so clinicians can describe organ locations and medical imaging views without ambiguity. The coronal (frontal) plane runs vertically from side to side, dividing the body into front (anterior) and back (posterior) portions."
+          },
+          {
+            "number": 2,
+            "topic": "Human Anatomy and Physiology",
+            "stem": "Why is the muscular wall (myocardium) of the left ventricle significantly thicker than that of the right ventricle?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "The left ventricle must generate high pressure to pump blood throughout the entire systemic circulation."
+              },
+              {
+                "letter": "B",
+                "text": "The left ventricle holds twice the blood volume of the right ventricle during each cardiac cycle."
+              },
+              {
+                "letter": "C",
+                "text": "The left ventricle receives high-pressure blood directly from the superior and inferior venae cavae."
+              },
+              {
+                "letter": "D",
+                "text": "The left ventricle pumps deoxygenated blood through the high-resistance pulmonary capillaries."
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "The left ventricle must generate high pressure to pump blood throughout the entire systemic circulation.",
+            "explanation": "Although both ventricles pump the same stroke volume per beat, they work against very different vascular resistances. The right ventricle pumps blood only a short distance to the nearby lungs, whereas the left ventricle must overcome high systemic resistance to propel blood from head to toe."
+          },
+          {
+            "number": 3,
+            "topic": "Human Anatomy and Physiology",
+            "stem": "A patient with untreated celiac disease experiences severe flattening of the intestinal villi and microvilli. Which physiological process is most directly impaired by this structural damage?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Mechanical churning of food boluses into acidic chyme"
+              },
+              {
+                "letter": "B",
+                "text": "Secretion of salivary amylase to begin starch breakdown"
+              },
+              {
+                "letter": "C",
+                "text": "Absorption of digested nutrients across the small intestinal mucosa"
+              },
+              {
+                "letter": "D",
+                "text": "Storage and compaction of solid fecal waste prior to defecation"
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Absorption of digested nutrients across the small intestinal mucosa",
+            "explanation": "The small intestine is specialized for maximal nutrient absorption through circular folds, finger-like villi, and microscopic brush-border microvilli. Flattening these projections drastically reduces absorptive surface area, causing malabsorption of carbohydrates, amino acids, lipids, vitamins, and minerals."
+          },
+          {
+            "number": 4,
+            "topic": "Human Anatomy and Physiology",
+            "stem": "Which hormonal event directly triggers ovulation—the release of a secondary oocyte from a mature ovarian follicle?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "A sharp drop in estrogen immediately after menstruation"
+              },
+              {
+                "letter": "B",
+                "text": "A sustained surge of prolactin from the posterior pituitary"
+              },
+              {
+                "letter": "C",
+                "text": "A rapid increase in progesterone secreted by the uterine endometrium"
+              },
+              {
+                "letter": "D",
+                "text": "A sudden surge of luteinizing hormone (LH) from the anterior pituitary"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "A sudden surge of luteinizing hormone (LH) from the anterior pituitary",
+            "explanation": "During the follicular phase, rising estrogen from the dominant follicle eventually switches from negative to positive feedback on the hypothalamus and anterior pituitary. This triggers an abrupt surge of luteinizing hormone (LH) around day 14 of a 28-day cycle, causing the mature follicle to rupture and release the oocyte."
+          },
+          {
+            "number": 5,
+            "topic": "Human Anatomy and Physiology",
+            "stem": "A patient's blood calcium concentration drops below the normal reference range. Which endocrine response restores blood calcium toward homeostasis?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Parathyroid glands secrete parathyroid hormone (PTH), stimulating osteoclast activity and renal calcium reabsorption."
+              },
+              {
+                "letter": "B",
+                "text": "The thyroid gland secretes calcitonin, stimulating osteoclasts to release calcium from bone matrix."
+              },
+              {
+                "letter": "C",
+                "text": "The adrenal cortex secretes aldosterone, increasing calcium excretion into the urine."
+              },
+              {
+                "letter": "D",
+                "text": "The pancreas secretes glucagon, triggering osteoblast deposition of calcium into long bones."
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "Parathyroid glands secrete parathyroid hormone (PTH), stimulating osteoclast activity and renal calcium reabsorption.",
+            "explanation": "Blood calcium is tightly controlled by antagonistic hormones: parathyroid hormone (PTH) raises low blood calcium, while calcitonin lowers high blood calcium. PTH acts on bone (stimulating osteoclasts to resorb bone matrix), kidneys (conserving Ca²⁺ and activating vitamin D), and indirectly the intestine (increasing dietary Ca²⁺ absorption)."
+          },
+          {
+            "number": 6,
+            "topic": "Biology",
+            "stem": "How do the daughter cells produced by meiosis in human reproductive organs differ from the daughter cells produced by mitosis in somatic tissues?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Meiosis produces two genetically identical diploid cells, whereas mitosis produces four haploid cells."
+              },
+              {
+                "letter": "B",
+                "text": "Meiosis requires only one round of nuclear division, whereas mitosis requires two consecutive divisions."
+              },
+              {
+                "letter": "C",
+                "text": "Meiosis produces four genetically distinct haploid cells, whereas mitosis produces two genetically identical diploid cells."
+              },
+              {
+                "letter": "D",
+                "text": "Meiosis eliminates crossing over between homologous chromosomes, whereas mitosis promotes genetic recombination."
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Meiosis produces four genetically distinct haploid cells, whereas mitosis produces two genetically identical diploid cells.",
+            "explanation": "Mitosis supports growth and tissue repair by dividing one diploid (2n = 46) somatic cell once into two genetically identical diploid daughter cells. Meiosis supports sexual reproduction by dividing a germ cell twice—with crossing over in prophase I and independent assortment—to produce four genetically unique haploid (n = 23) gametes."
+          },
+          {
+            "number": 7,
+            "topic": "Biology",
+            "stem": "Cystic fibrosis is inherited as an autosomal recessive trait. If two unaffected parents are both heterozygous carriers (Cc) for the cystic fibrosis allele, what is the probability that their biological child will have cystic fibrosis?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "0%"
+              },
+              {
+                "letter": "B",
+                "text": "25%"
+              },
+              {
+                "letter": "C",
+                "text": "50%"
+              },
+              {
+                "letter": "D",
+                "text": "75%"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "25%",
+            "explanation": "Under Mendel's law of segregation, each heterozygous parent (Cc) passes either the dominant allele (C) or recessive allele (c) with equal 50% probability. Only offspring who inherit the recessive allele from both parents (cc) express an autosomal recessive condition. In a Cc × Cc cross, one of the four equally likely outcomes is cc, so the probability is 25%."
+          },
+          {
+            "number": 8,
+            "topic": "Chemistry",
+            "stem": "Carbon-12 and carbon-14 are naturally occurring isotopes of carbon. How do a neutral atom of carbon-12 and a neutral atom of carbon-14 differ?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Carbon-14 has two more protons in its nucleus than carbon-12."
+              },
+              {
+                "letter": "B",
+                "text": "Carbon-14 has two more neutrons in its nucleus than carbon-12."
+              },
+              {
+                "letter": "C",
+                "text": "Carbon-14 has two more valence electrons than carbon-12."
+              },
+              {
+                "letter": "D",
+                "text": "Carbon-14 has a different atomic number than carbon-12."
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "Carbon-14 has two more neutrons in its nucleus than carbon-12.",
+            "explanation": "An element's identity is defined solely by its atomic number (number of protons). Isotopes of the same element share the exact same number of protons (and electrons when neutral) but have different numbers of neutrons, resulting in different mass numbers."
+          },
+          {
+            "number": 9,
+            "topic": "Chemistry",
+            "stem": "Solution X has a pH of 3, and Solution Y has a pH of 5. How does the hydrogen ion concentration [H⁺] of Solution X compare to that of Solution Y?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Solution X has 2 times the [H⁺] of Solution Y."
+              },
+              {
+                "letter": "B",
+                "text": "Solution X has 20 times the [H⁺] of Solution Y."
+              },
+              {
+                "letter": "C",
+                "text": "Solution X has 100 times the [H⁺] of Solution Y."
+              },
+              {
+                "letter": "D",
+                "text": "Solution X has 1/100 the [H⁺] of Solution Y."
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Solution X has 100 times the [H⁺] of Solution Y.",
+            "explanation": "The pH scale is a base-10 logarithmic scale defined as pH = −log₁₀[H⁺]. Lower pH values represent more acidic solutions with higher [H⁺], and each 1-unit decrease in pH corresponds to a 10-fold multiplication in hydrogen ion concentration. Solution X is 2 pH units lower, so it has 10 × 10 = 100 times the [H⁺] of Solution Y."
+          },
+          {
+            "number": 10,
+            "topic": "Scientific Reasoning",
+            "stem": "A botany student investigates how daily light duration affects basil growth. Four identical groups of basil seedlings receive 4, 8, 12, or 16 hours of LED light per day while soil type, pot size, temperature, and watering volume are kept identical. After 3 weeks, the student measures the stem height of each plant in centimeters. What is the dependent variable in this investigation?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Daily duration of LED light exposure"
+              },
+              {
+                "letter": "B",
+                "text": "Volume of water given to each seedling"
+              },
+              {
+                "letter": "C",
+                "text": "Type of potting soil used in all pots"
+              },
+              {
+                "letter": "D",
+                "text": "Stem height of the basil plants after 3 weeks"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "Stem height of the basil plants after 3 weeks",
+            "explanation": "In experimental design, the independent variable is the factor deliberately manipulated by the investigator, the dependent variable is the measurable outcome that responds to that manipulation, and controlled variables (constants) are kept identical across all groups to ensure a fair test. Here, the student changes the hours of light and measures stem height, so stem height is the dependent variable."
+          }
+        ]
+      }
+    ]
+  },
+  "reading": {
+    "subject": "Reading",
+    "db_subject": "Reading",
+    "full_test_count": 45,
+    "minutes": 55,
+    "title": "Free TEAS 7 Reading Practice Questions with Answers",
+    "description": "Try 9 free TEAS 7 Reading practice questions with passages, answers, and explanations on key ideas, author's purpose, and comparing texts.",
+    "intro": "These free TEAS 7 Reading practice questions come with three passages: a workplace memo, an opinion piece, and a pair of excerpts. Read each passage, answer the questions below it, and then check the explanation. The full timed test is free with an account.",
+    "heading": "Free TEAS 7 Reading Practice Questions with Answers",
+    "groups": [
+      {
+        "passage_title": "St. Claire Outpatient Clinic: Specimen Labeling and Courier Procedure (Memo #412)",
+        "passage": "TO: All Outpatient Phlebotomy and Medical Assistant Staff\nFROM: Lab Operations Supervisor\nEFFECTIVE DATE: March 15\nSUBJECT: Updated Specimen Labeling and Courier Handoff Protocol\n\nTo eliminate mislabeled tubes and temperature excursions during transit to the regional reference laboratory, all outpatient staff must follow this sequence for every specimen:\n\n1. Verify two patient identifiers (full legal name and date of birth) verbally with the patient before drawing or collecting the specimen.\n2. Print the barcode label at the bedside station and attach it vertically along the tube so the barcode remains fully scannable. Never pre-label empty tubes.\n3. Place the labeled specimen tube inside a zip-top biohazard bag and seal the primary pouch completely.\n4. Fold the paper requisition form and slide it into the separate outer pocket of the biohazard bag—never inside the sealed pouch with the tube.\n5. Log the specimen ID, collection time, and your initials on the clipboard beside the Lab Dispatch Lockbox.\n\nConditional Temperature & Cutoff Rules:\n- Routine ambient specimens collected before 4:30 p.m. go directly into the grey Ambient Lockbox for the 5:00 p.m. courier sweep.\n- If a specimen requires refrigeration (blue-bordered requisition), place it inside the clinic specimen refrigerator (2°C–8°C) and clip a blue transfer tag to the outer lockbox handle so the courier checks the refrigerator.\n- If a specimen is collected after the 4:30 p.m. cutoff—or if the courier arrives after 4:30 p.m. and a refrigerated specimen is still pending—do NOT leave it in the grey Ambient Lockbox. Store refrigerated samples in the clinic refrigerator and call On-Call Courier Dispatch to schedule a STAT evening pickup.\n\nFootnote: For damaged barcodes or scanner outages, contact Lab IT Support at ext. 4418. For STAT evening pickups, contact On-Call Courier Dispatch at ext. 4490. For requisition billing codes, contact Patient Accounts at ext. 4405.",
+        "questions": [
+          {
+            "number": 1,
+            "topic": "Key Ideas and Details",
+            "stem": "According to Memo #412, what must a staff member do immediately after sealing the primary pouch of the biohazard bag?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Print the barcode label at the bedside station and attach it vertically."
+              },
+              {
+                "letter": "B",
+                "text": "Log the specimen ID, collection time, and staff initials on the clipboard."
+              },
+              {
+                "letter": "C",
+                "text": "Fold the paper requisition form and place it in the bag's separate outer pocket."
+              },
+              {
+                "letter": "D",
+                "text": "Verify the patient's full legal name and date of birth verbally."
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Fold the paper requisition form and place it in the bag's separate outer pocket.",
+            "explanation": "Comprehending written directions requires locating the exact step named in the question and reading the very next numbered action—without skipping ahead or jumping backward. Step 3 is sealing the primary pouch, and step 4 is folding the requisition form and placing it in the bag's separate outer pocket."
+          },
+          {
+            "number": 2,
+            "topic": "Key Ideas and Details",
+            "stem": "A medical assistant collects a specimen with a blue-bordered requisition at 4:45 p.m. According to the memo, what should the medical assistant do?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Place the specimen in the grey Ambient Lockbox and clip a blue transfer tag to the handle."
+              },
+              {
+                "letter": "B",
+                "text": "Store the specimen in the clinic specimen refrigerator and call On-Call Courier Dispatch at ext. 4490."
+              },
+              {
+                "letter": "C",
+                "text": "Store the specimen in the clinic specimen refrigerator and wait for the 5:00 p.m. courier sweep."
+              },
+              {
+                "letter": "D",
+                "text": "Call Lab IT Support at ext. 4418 to request an after-hours barcode override."
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "Store the specimen in the clinic specimen refrigerator and call On-Call Courier Dispatch at ext. 4490.",
+            "explanation": "Conditional directions ('if X, then Y') often combine two criteria—here, both specimen type (blue-bordered = refrigerated) and collection time (4:45 p.m. = after the 4:30 p.m. cutoff). You must satisfy both conditions simultaneously. After the cutoff, a refrigerated specimen goes in the clinic refrigerator, and staff call On-Call Courier Dispatch at ext. 4490."
+          },
+          {
+            "number": 3,
+            "topic": "Key Ideas and Details",
+            "stem": "Which telephone extension should a phlebotomist call if a requisition form is missing a billing code?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "ext. 4418"
+              },
+              {
+                "letter": "B",
+                "text": "ext. 4490"
+              },
+              {
+                "letter": "C",
+                "text": "ext. 412"
+              },
+              {
+                "letter": "D",
+                "text": "ext. 4405"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "ext. 4405",
+            "explanation": "Locating specific information quickly means scanning text features—such as footnotes, bolded headers, and directories—for the exact keyword in the question ('billing code'). The footnote directs questions about requisition billing codes to Patient Accounts at ext. 4405."
+          }
+        ]
+      },
+      {
+        "passage_title": "Should Public Libraries Eliminate Late Fines?",
+        "passage": "For generations, municipal libraries relied on overdue book fines to encourage timely returns, yet mounting operational evidence shows that this outdated practice harms the very communities libraries exist to serve. In 2023, the Oakridge Public Library System collected $48,200 in overdue fines—less than 0.6 percent of its $8.4 million annual operating budget—while spending an estimated $53,000 in staff time and payment-processing fees to administer those collections. Clearly, clinging to penny-pinching penalties makes neither financial nor moral sense.\n\nSupporters of late fees argue that fines serve as a necessary deterrent against careless borrowing. However, circulation audits tell a different story. When the neighboring Maplewood Library District eliminated daily overdue fines in 2021, on-time return rates remained steady at 94 percent, and previously blocked accounts reactivated at a rate of 18 percent within twelve months. Under the fine-free policy, borrowers still receive automated reminders and are billed for the replacement cost if an item remains unreturned for 45 days past its due date.\n\nEvery city council member who genuinely values literacy should vote this spring to end punitive daily fines across Oakridge's nine branches. A small overdue balance may be a trivial annoyance to an affluent household, but for a working parent or a nursing student on a tight budget, a locked library card cuts off free Wi-Fi hotspots, test-prep manuals, and quiet study rooms. Public libraries should welcome readers back through their doors, not punish them with short-sighted fees.",
+        "questions": [
+          {
+            "number": 4,
+            "topic": "Craft and Structure",
+            "stem": "Which statement from the passage is a verifiable fact rather than an opinion?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "In 2023, the Oakridge Public Library System collected $48,200 in overdue fines out of an $8.4 million annual operating budget."
+              },
+              {
+                "letter": "B",
+                "text": "Clinging to penny-pinching penalties makes neither financial nor moral sense."
+              },
+              {
+                "letter": "C",
+                "text": "Every city council member who genuinely values literacy should vote this spring to end daily fines."
+              },
+              {
+                "letter": "D",
+                "text": "Public libraries should welcome readers back through their doors rather than punish them with short-sighted fees."
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "In 2023, the Oakridge Public Library System collected $48,200 in overdue fines out of an $8.4 million annual operating budget.",
+            "explanation": "A fact can be checked and proven true or false using objective records, audits, or measurements. An opinion expresses a value judgment, moral stance, or policy recommendation ('should', 'moral sense', 'short-sighted'). The amount collected in fines can be checked against library records."
+          },
+          {
+            "number": 5,
+            "topic": "Craft and Structure",
+            "stem": "As used in paragraph 2, what does the word 'deterrent' most nearly mean?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "A financial reward offered for returning borrowed materials early"
+              },
+              {
+                "letter": "B",
+                "text": "An accounting audit used to measure annual municipal revenue"
+              },
+              {
+                "letter": "C",
+                "text": "A temporary reminder sent before a library item becomes overdue"
+              },
+              {
+                "letter": "D",
+                "text": "A measure intended to discourage unwanted behavior"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "A measure intended to discourage unwanted behavior",
+            "explanation": "Context-clue questions test how a word functions inside its sentence rather than asking for a memorized dictionary entry. Replacing the target word with each option quickly reveals the exact fit. Supporters say fines act against careless borrowing, so a deterrent is something meant to discourage unwanted behavior."
+          },
+          {
+            "number": 6,
+            "topic": "Craft and Structure",
+            "stem": "What is the author's primary purpose in writing this passage?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "To entertain readers with humorous anecdotes about overdue library books"
+              },
+              {
+                "letter": "B",
+                "text": "To persuade municipal leaders and readers to eliminate daily library late fines in Oakridge"
+              },
+              {
+                "letter": "C",
+                "text": "To explain step by step how library staff process replacement-cost bills"
+              },
+              {
+                "letter": "D",
+                "text": "To compare the architectural features of Oakridge's nine library branches"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "To persuade municipal leaders and readers to eliminate daily library late fines in Oakridge",
+            "explanation": "Author's purpose falls into four core modes: inform, persuade, entertain, or explain. A direct call to action ('Every city council member... should vote this spring to end punitive daily fines') signals a persuasive purpose."
+          }
+        ]
+      },
+      {
+        "passage_title": "Two Perspectives on Community Gardens",
+        "passage": "Excerpt A — From the Riverbend City Planning Report (2025):\nBetween 2020 and 2024, Riverbend converted six vacant municipal lots into leased community garden parcels. Environmental testing conducted prior to planting confirmed that four of the six lots contained elevated lead levels from demolished twentieth-century warehouses, requiring raised cedar beds lined with geotextile fabric and imported topsoil. Despite initial remediation expenses averaging $14,500 per parcel, municipal water and stormwater models indicate that the six gardens absorb approximately 1.2 million gallons of runoff annually, reducing localized street flooding. However, under the draft 2026 zoning update, two parcels located within one-quarter mile of the new commuter rail station are slated for rezoning to mixed-use residential housing unless neighborhood trusts secure private land-acquisition funding by October.\n\nExcerpt B — From 'Tomatoes on Elm Street,' a Neighborhood Memoir by Rosa Delgado:\nBefore our block cleared the broken glass off the Elm Street lot, neighbors hurried past that corner with their eyes fixed on the sidewalk. Now, on Saturday mornings, retired machinists trade heirloom tomato stakes with nursing students from the duplexes across the avenue, and children who had never pulled a carrot from dirt argue cheerfully over whose squash vine grew longest. When planners call Elm Street a 'transitional parcel,' they measure only square footage and tax revenue. They do not measure the older widow who stopped feeling invisible once she began teaching three teenagers how to prune basil, or the shared stewardship that turned a fenced-off eyesore into the living room of our neighborhood.",
+        "questions": [
+          {
+            "number": 7,
+            "topic": "Integration of Knowledge and Ideas",
+            "stem": "Which theme is shared by both Excerpt A and Excerpt B?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Commuter rail expansion is the most effective way to increase municipal tax revenue."
+              },
+              {
+                "letter": "B",
+                "text": "Urban soil contamination makes community gardening too expensive to sustain."
+              },
+              {
+                "letter": "C",
+                "text": "Retired residents are more skilled at vegetable gardening than college students."
+              },
+              {
+                "letter": "D",
+                "text": "Transforming neglected urban lots into community gardens creates meaningful value for a city and its residents."
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "Transforming neglected urban lots into community gardens creates meaningful value for a city and its residents.",
+            "explanation": "Comparing themes across two texts means finding an overarching idea supported by BOTH passages—even when one uses technical data (stormwater absorption) and the other uses personal stories (intergenerational connection)."
+          },
+          {
+            "number": 8,
+            "topic": "Integration of Knowledge and Ideas",
+            "stem": "Based on Excerpt B, how would Rosa Delgado most likely respond to the draft 2026 zoning update described in Excerpt A?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "She would welcome the rezoning because mixed-use housing increases municipal tax revenue."
+              },
+              {
+                "letter": "B",
+                "text": "She would oppose rezoning active garden parcels and argue that planners overlook their social value."
+              },
+              {
+                "letter": "C",
+                "text": "She would recommend closing all six gardens until every lot is paved over for commuter parking."
+              },
+              {
+                "letter": "D",
+                "text": "She would agree that gardens within a quarter-mile of rail stations have no measurable community benefit."
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "She would oppose rezoning active garden parcels and argue that planners overlook their social value.",
+            "explanation": "Cross-text predictions apply the stated values and critique of one author to a concrete policy described in the other text. Delgado explicitly criticizes planners who label Elm Street a 'transitional parcel' and measure only square footage and tax revenue."
+          },
+          {
+            "number": 9,
+            "topic": "Integration of Knowledge and Ideas",
+            "stem": "Which conclusion is directly supported by the environmental testing information in Excerpt A?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "None of the six municipal lots were safe enough to use for community gardening."
+              },
+              {
+                "letter": "B",
+                "text": "Every vacant lot in Riverbend was previously occupied by a twentieth-century warehouse."
+              },
+              {
+                "letter": "C",
+                "text": "Two of the six converted lots did not have elevated lead levels prior to planting."
+              },
+              {
+                "letter": "D",
+                "text": "Geotextile fabric and imported topsoil completely eliminated localized street flooding."
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Two of the six converted lots did not have elevated lead levels prior to planting.",
+            "explanation": "Quantitative reading statements ('four of the six lots') allow exact logical deductions about the remaining portion (6 − 4 = 2) without making outside assumptions."
+          }
+        ]
+      }
+    ]
+  },
+  "math": {
+    "subject": "Math",
+    "db_subject": "Mathematics",
+    "full_test_count": 38,
+    "minutes": 57,
+    "title": "Free TEAS 7 Math Practice Questions with Answers",
+    "description": "Try 10 free TEAS 7 Math practice questions with worked solutions for algebra, proportions, dosage, data, geometry, and unit conversions.",
+    "intro": "These free TEAS 7 Math practice questions cover numbers and algebra along with measurement and data. Work each problem on paper, then open the step-by-step solution to see where your method matched. The full timed test is free with an account.",
+    "heading": "Free TEAS 7 Math Practice Questions with Answers",
+    "groups": [
+      {
+        "passage_title": "",
+        "passage": "",
+        "questions": [
+          {
+            "number": 1,
+            "topic": "Numbers and Algebra",
+            "stem": "What is the value of the expression −3 + 4 × (6 − 8) ÷ 2?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "−7"
+              },
+              {
+                "letter": "B",
+                "text": "−1"
+              },
+              {
+                "letter": "C",
+                "text": "7"
+              },
+              {
+                "letter": "D",
+                "text": "−11"
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "−7",
+            "explanation": "The order of operations says to work inside parentheses first, then do multiplication and division from left to right, and finally addition and subtraction from left to right. With signed numbers, keep track of each sign as you go.\n\n1. Parentheses first: 6 − 8 = −2, so the expression becomes −3 + 4 × (−2) ÷ 2.\n2. Multiplication and division, left to right: 4 × (−2) = −8, so the expression becomes −3 + (−8) ÷ 2.\n3. Continue left to right: −8 ÷ 2 = −4, so the expression becomes −3 + (−4).\n4. Add: −3 + (−4) = −7, which is option A."
+          },
+          {
+            "number": 2,
+            "topic": "Numbers and Algebra",
+            "stem": "What is the solution to the equation 3(2x − 5) = 4x + 7?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "x = −4"
+              },
+              {
+                "letter": "B",
+                "text": "x = 11"
+              },
+              {
+                "letter": "C",
+                "text": "x = 6"
+              },
+              {
+                "letter": "D",
+                "text": "x = 22"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "x = 11",
+            "explanation": "When an equation has parentheses, distribute the outside factor to every term inside first. Then collect the variable terms on one side and the constant terms on the other, and divide by the coefficient of the variable.\n\n1. Distribute the 3: 3 × 2x = 6x and 3 × (−5) = −15, so 6x − 15 = 4x + 7.\n2. Subtract 4x from both sides: 2x − 15 = 7.\n3. Add 15 to both sides: 2x = 22.\n4. Divide both sides by 2: x = 11.\n5. Check: 3(2 × 11 − 5) = 3(17) = 51, and 4 × 11 + 7 = 51. Both sides match, so the answer is option B."
+          },
+          {
+            "number": 3,
+            "topic": "Numbers and Algebra",
+            "stem": "A recipe uses 3 cups of flour to make 8 servings. How many cups of flour are needed to make 20 servings?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "5.5 cups"
+              },
+              {
+                "letter": "B",
+                "text": "7.5 cups"
+              },
+              {
+                "letter": "C",
+                "text": "15 cups"
+              },
+              {
+                "letter": "D",
+                "text": "12 cups"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "7.5 cups",
+            "explanation": "A proportion sets two ratios equal to each other. Keep the same units in the same positions, such as cups over servings on both sides, and then cross-multiply to solve for the unknown.\n\n1. Set up the proportion with cups over servings: 3/8 = x/20.\n2. Cross-multiply: 8x = 3 × 20 = 60.\n3. Divide both sides by 8: x = 60 ÷ 8 = 7.5.\n4. The recipe needs 7.5 cups of flour, which is option B."
+          },
+          {
+            "number": 4,
+            "topic": "Numbers and Algebra",
+            "stem": "Which fraction is equivalent to 0.625?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "5/6"
+              },
+              {
+                "letter": "B",
+                "text": "3/8"
+              },
+              {
+                "letter": "C",
+                "text": "5/8"
+              },
+              {
+                "letter": "D",
+                "text": "2/5"
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "5/8",
+            "explanation": "A decimal with three digits after the decimal point is a number of thousandths. Write it as a fraction over 1,000 and then simplify by dividing the numerator and denominator by their greatest common factor.\n\n1. Write 0.625 as a fraction: 625/1000.\n2. Divide the numerator and denominator by 125: 625 ÷ 125 = 5 and 1000 ÷ 125 = 8.\n3. The simplified fraction is 5/8.\n4. Check: 5 ÷ 8 = 0.625. The answer is option C."
+          },
+          {
+            "number": 5,
+            "topic": "Numbers and Algebra",
+            "stem": "A liquid medication is supplied as 250 mg in 5 mL. A provider orders 375 mg. How many milliliters should be given?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "7.5 mL"
+              },
+              {
+                "letter": "B",
+                "text": "6.5 mL"
+              },
+              {
+                "letter": "C",
+                "text": "1.5 mL"
+              },
+              {
+                "letter": "D",
+                "text": "15 mL"
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "7.5 mL",
+            "explanation": "Dosage-style problems are proportions. Set up the known ratio of milligrams to milliliters, set it equal to the ordered amount over the unknown volume, and solve. Checking that the answer is larger than 5 mL makes sense because 375 mg is more than 250 mg.\n\n1. Set up the proportion: 250 mg / 5 mL = 375 mg / x mL.\n2. Cross-multiply: 250x = 375 × 5 = 1,875.\n3. Divide both sides by 250: x = 1,875 ÷ 250 = 7.5.\n4. The patient should receive 7.5 mL, which is option A."
+          },
+          {
+            "number": 6,
+            "topic": "Numbers and Algebra",
+            "stem": "Which equation represents the statement: \"Five less than twice a number n is 17\"?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "5 − 2n = 17"
+              },
+              {
+                "letter": "B",
+                "text": "2(n − 5) = 17"
+              },
+              {
+                "letter": "C",
+                "text": "2n + 5 = 17"
+              },
+              {
+                "letter": "D",
+                "text": "2n − 5 = 17"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "2n − 5 = 17",
+            "explanation": "Translating words into symbols requires attention to order. 'Five less than' a quantity means that 5 is subtracted from that quantity, so the quantity comes first. 'Twice a number' means 2 times n.\n\n1. Translate 'twice a number n' as 2n.\n2. Translate 'five less than' 2n as 2n − 5.\n3. Translate 'is 17' as = 17.\n4. The equation is 2n − 5 = 17, which is option D. (Solving gives 2n = 22, so n = 11; 5 less than 22 is 17.)"
+          },
+          {
+            "number": 7,
+            "topic": "Measurement and Data",
+            "stem": "The table shows the number of patients screened at a mobile clinic each week.\n\nWeek: Patients screened\nWeek 1: 120\nWeek 2: 150\nWeek 3: 135\nWeek 4: 165\n\nWhat was the percent increase in patients screened from Week 1 to Week 4?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "27.3%"
+              },
+              {
+                "letter": "B",
+                "text": "45%"
+              },
+              {
+                "letter": "C",
+                "text": "137.5%"
+              },
+              {
+                "letter": "D",
+                "text": "37.5%"
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "37.5%",
+            "explanation": "To find a percent increase from a table, subtract the starting value from the ending value, divide by the starting value, and multiply by 100. The starting value is the value at the beginning of the time period named in the question.\n\n1. Read the table: Week 1 = 120 and Week 4 = 165.\n2. Find the increase: 165 − 120 = 45.\n3. Divide by the starting value: 45 ÷ 120 = 0.375.\n4. Multiply by 100: 0.375 × 100 = 37.5%.\n5. The percent increase is 37.5%, which is option D."
+          },
+          {
+            "number": 8,
+            "topic": "Measurement and Data",
+            "stem": "A teacher notices that as the number of hours students spend studying increases, their quiz scores also tend to increase. Which term best describes the relationship between hours studied and quiz scores?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Negative correlation"
+              },
+              {
+                "letter": "B",
+                "text": "No correlation"
+              },
+              {
+                "letter": "C",
+                "text": "Positive correlation"
+              },
+              {
+                "letter": "D",
+                "text": "Inverse relationship"
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "Positive correlation",
+            "explanation": "Two variables have a positive correlation when they tend to increase together or decrease together. They have a negative correlation when one tends to increase as the other decreases. If there is no pattern, there is no correlation."
+          },
+          {
+            "number": 9,
+            "topic": "Measurement and Data",
+            "stem": "A circular rug has a radius of 4 feet. What is the area of the rug? Use π = 3.14.",
+            "options": [
+              {
+                "letter": "A",
+                "text": "50.24 square feet"
+              },
+              {
+                "letter": "B",
+                "text": "12.56 square feet"
+              },
+              {
+                "letter": "C",
+                "text": "25.12 square feet"
+              },
+              {
+                "letter": "D",
+                "text": "200.96 square feet"
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "50.24 square feet",
+            "explanation": "The area of a circle is πr², where r is the radius. The circumference, the distance around the circle, is 2πr. Area uses the square of the radius, so square the radius before multiplying by π.\n\n1. Use the area formula: A = πr².\n2. Square the radius: 4² = 16.\n3. Multiply by π: 3.14 × 16 = 50.24.\n4. The area is 50.24 square feet, which is option A."
+          },
+          {
+            "number": 10,
+            "topic": "Measurement and Data",
+            "stem": "A patient weighs 88 pounds. Using the conversion 1 kilogram ≈ 2.2 pounds, what is the patient's weight in kilograms?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "193.6 kilograms"
+              },
+              {
+                "letter": "B",
+                "text": "40 kilograms"
+              },
+              {
+                "letter": "C",
+                "text": "19.4 kilograms"
+              },
+              {
+                "letter": "D",
+                "text": "85.8 kilograms"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "40 kilograms",
+            "explanation": "A kilogram is heavier than a pound, so a weight in kilograms is a smaller number than the same weight in pounds. To convert pounds to kilograms, divide by 2.2. To convert kilograms to pounds, multiply by 2.2.\n\n1. Identify the direction: pounds to kilograms, so divide by 2.2.\n2. Divide: 88 ÷ 2.2 = 40.\n3. Check by multiplying back: 40 × 2.2 = 88.\n4. The patient weighs 40 kilograms, which is option B."
+          }
+        ]
+      }
+    ]
+  },
+  "english": {
+    "subject": "English",
+    "db_subject": "English & Language Usage",
+    "full_test_count": 37,
+    "minutes": 37,
+    "title": "Free TEAS 7 English Practice Questions with Answers",
+    "description": "Try 10 free TEAS 7 English and Language Usage practice questions with answers on grammar, punctuation, sentence structure, and vocabulary.",
+    "intro": "These free TEAS 7 English and Language Usage practice questions cover standard English conventions, knowledge of language, and vocabulary. Pick the best answer, then read the rule behind it. The full timed test is free with an account.",
+    "heading": "Free TEAS 7 English & Language Usage Practice Questions with Answers",
+    "groups": [
+      {
+        "passage_title": "",
+        "passage": "",
+        "questions": [
+          {
+            "number": 1,
+            "topic": "Conventions of Standard English",
+            "stem": "Which sentence uses a semicolon correctly?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "The nurse checked the chart, then; she called the provider."
+              },
+              {
+                "letter": "B",
+                "text": "The nurse checked the chart; then she called the provider."
+              },
+              {
+                "letter": "C",
+                "text": "The nurse checked the chart; and called the provider."
+              },
+              {
+                "letter": "D",
+                "text": "Because the nurse checked the chart; she called the provider."
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "The nurse checked the chart; then she called the provider.",
+            "explanation": "A semicolon can join two independent clauses, which are groups of words that could each stand alone as a sentence. A semicolon should not separate a dependent clause from an independent clause, and it should not replace the comma before a coordinating conjunction such as 'and.'"
+          },
+          {
+            "number": 2,
+            "topic": "Conventions of Standard English",
+            "stem": "Which sentence uses the correct word?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "The clinic changed it's hours for the holiday."
+              },
+              {
+                "letter": "B",
+                "text": "The clinic changed its' hours for the holiday."
+              },
+              {
+                "letter": "C",
+                "text": "The clinic changed its hours for the holiday."
+              },
+              {
+                "letter": "D",
+                "text": "The clinic changed it is hours for the holiday."
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "The clinic changed its hours for the holiday.",
+            "explanation": "'It's' is a contraction of 'it is' or 'it has.' 'Its' is a possessive pronoun meaning 'belonging to it,' and possessive pronouns do not use apostrophes. 'Its'' is never correct."
+          },
+          {
+            "number": 3,
+            "topic": "Conventions of Standard English",
+            "stem": "What is the correct plural form of the word \"diagnosis\"?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "diagnosises"
+              },
+              {
+                "letter": "B",
+                "text": "diagnosis"
+              },
+              {
+                "letter": "C",
+                "text": "diagnoses"
+              },
+              {
+                "letter": "D",
+                "text": "diagnosies"
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "diagnoses",
+            "explanation": "Many medical nouns that come from Greek and end in -sis form the plural by changing -sis to -ses. Examples include diagnosis to diagnoses, prognosis to prognoses, and crisis to crises."
+          },
+          {
+            "number": 4,
+            "topic": "Conventions of Standard English",
+            "stem": "Which sentence is a compound sentence?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "The nurse reviewed the chart before the shift began."
+              },
+              {
+                "letter": "B",
+                "text": "After the shift began, the nurse reviewed the chart."
+              },
+              {
+                "letter": "C",
+                "text": "The nurse reviewed the chart and checked the medication list."
+              },
+              {
+                "letter": "D",
+                "text": "The nurse reviewed the chart, and the aide restocked the supplies."
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "The nurse reviewed the chart, and the aide restocked the supplies.",
+            "explanation": "A compound sentence has two or more independent clauses, often joined by a comma and a coordinating conjunction such as 'and,' 'but,' or 'or.' A complex sentence has one independent clause and at least one dependent clause. A simple sentence has one independent clause, even if it has a compound verb."
+          },
+          {
+            "number": 5,
+            "topic": "Knowledge of Language",
+            "stem": "Which word correctly completes the sentence?\n\n\"The box of sterile gloves _____ on the supply cart.\"",
+            "options": [
+              {
+                "letter": "A",
+                "text": "are"
+              },
+              {
+                "letter": "B",
+                "text": "were"
+              },
+              {
+                "letter": "C",
+                "text": "is"
+              },
+              {
+                "letter": "D",
+                "text": "have been"
+              }
+            ],
+            "answer_letter": "C",
+            "answer": "is",
+            "explanation": "A verb must agree with its subject, not with a noun that happens to be nearby. When a prepositional phrase comes between the subject and the verb, the noun inside that phrase does not change the subject. In this sentence, the subject is 'box,' which is singular, so the verb must be singular."
+          },
+          {
+            "number": 6,
+            "topic": "Knowledge of Language",
+            "stem": "A student is writing a formal email to the director of a nursing program to ask about application deadlines. Which sentence is most appropriate for this audience and purpose?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "I would appreciate information about the application deadlines for the nursing program."
+              },
+              {
+                "letter": "B",
+                "text": "Hey, when do apps close? Let me know ASAP!"
+              },
+              {
+                "letter": "C",
+                "text": "So, like, when are the deadlines for getting into the program?"
+              },
+              {
+                "letter": "D",
+                "text": "Tell me the deadlines, okay?"
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "I would appreciate information about the application deadlines for the nursing program.",
+            "explanation": "Formal writing uses complete sentences, polite phrasing, and standard vocabulary without slang or abbreviations. The audience and purpose decide the register: a message to a program director about an application calls for a professional tone. Informal language that is fine with friends can sound careless or disrespectful in a formal context."
+          },
+          {
+            "number": 7,
+            "topic": "Knowledge of Language",
+            "stem": "Which revision corrects the dangling modifier in the sentence below?\n\n\"Walking into the patient's room, the call light was blinking.\"",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Walking into the patient's room, the nurse noticed that the call light was blinking."
+              },
+              {
+                "letter": "B",
+                "text": "Walking into the patient's room, the blinking call light was noticed."
+              },
+              {
+                "letter": "C",
+                "text": "The call light was blinking, walking into the patient's room."
+              },
+              {
+                "letter": "D",
+                "text": "Walking into the patient's room; the call light was blinking."
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "Walking into the patient's room, the nurse noticed that the call light was blinking.",
+            "explanation": "An introductory participial phrase modifies the noun or pronoun that comes right after it. If that noun cannot perform the action in the phrase, the modifier is dangling. The fix is to name the person who is doing the action as the subject of the main clause."
+          },
+          {
+            "number": 8,
+            "topic": "Knowledge of Language",
+            "stem": "Which sentence is written in active voice?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "The medication was administered by the nurse."
+              },
+              {
+                "letter": "B",
+                "text": "The patient's temperature was recorded by the aide."
+              },
+              {
+                "letter": "C",
+                "text": "The discharge instructions were explained by the educator."
+              },
+              {
+                "letter": "D",
+                "text": "The physician reviewed the laboratory results."
+              }
+            ],
+            "answer_letter": "D",
+            "answer": "The physician reviewed the laboratory results.",
+            "explanation": "In active voice, the subject performs the action of the verb. In passive voice, the subject receives the action, and the doer is often named in a phrase beginning with 'by.' Active voice is usually more direct and concise."
+          },
+          {
+            "number": 9,
+            "topic": "Using Language and Vocabulary to Express Ideas in Writing",
+            "stem": "A student copies a sentence word for word from a journal article and uses it in a research paper. What should the student do to use the sentence correctly?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Place the sentence in quotation marks and cite the source."
+              },
+              {
+                "letter": "B",
+                "text": "Change one or two words in the sentence and omit the citation."
+              },
+              {
+                "letter": "C",
+                "text": "Cite the source only if the sentence appears in the introduction."
+              },
+              {
+                "letter": "D",
+                "text": "List the article in the reference list but leave the sentence unmarked."
+              }
+            ],
+            "answer_letter": "A",
+            "answer": "Place the sentence in quotation marks and cite the source.",
+            "explanation": "Using someone else's words or ideas without giving credit is plagiarism. A direct quotation must be placed in quotation marks and cited so readers know where it came from. Changing a few words does not make the sentence the writer's own, and a reference list alone does not show which words were borrowed."
+          },
+          {
+            "number": 10,
+            "topic": "Using Language and Vocabulary to Express Ideas in Writing",
+            "stem": "The term \"tachycardia\" describes a heart rate that is faster than normal. What does the prefix \"tachy-\" mean?",
+            "options": [
+              {
+                "letter": "A",
+                "text": "Slow"
+              },
+              {
+                "letter": "B",
+                "text": "Fast"
+              },
+              {
+                "letter": "C",
+                "text": "Painful"
+              },
+              {
+                "letter": "D",
+                "text": "Below"
+              }
+            ],
+            "answer_letter": "B",
+            "answer": "Fast",
+            "explanation": "A prefix is a word part added to the beginning of a word that changes its meaning. The prefix 'tachy-' means fast, and its opposite is 'brady-,' which means slow. Knowing common prefixes helps readers work out the meaning of unfamiliar medical terms."
+          }
+        ]
+      }
+    ]
+  }
+}
