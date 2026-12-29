@@ -1,0 +1,15 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Study hub</p><h2>Study resources</h2>
+    <p>Resources below are limited to your active track. Paid downloads require track access.</p>
+  </section>
+  {% for resource in resources %}
+  <article class="student-card student-list-item">
+    <div><span class="student-badge">{{ resource.subject or 'General' }}</span><h2>{{ resource.title }}</h2><p>{{ resource.resource_type or 'Study resource' }}</p></div>
+    {% if resource.unlocked %}<a class="student-button student-button--primary" href="{{ url_for('student.resource_download', resource_id=resource.id) }}">Open resource</a>
+    {% else %}<a class="student-button student-locked" href="{{ url_for('public.pricing', track=active_track) }}">Locked · view access plans</a>{% endif %}
+  </article>
+  {% else %}<p class="student-empty">No published resources are available for this track yet.</p>{% endfor %}
+</div>
+{% endblock %}

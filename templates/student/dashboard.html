@@ -1,0 +1,94 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero">
+    <div class="student-inline">
+      <span class="student-badge student-badge--track">{{ 'TEAS 7' if active_track == 'teas7' else 'HESI A2' }}</span>
+      {% if track_access.unlocked and track_access.expires_at %}
+        <span class="student-badge">Unlocked · through {{ track_access.expires_at[:10] }}</span>
+      {% elif track_access.unlocked %}
+        <span class="student-badge">{{ track_access.label }}</span>
+      {% else %}
+        <span class="student-badge">Free access</span>
+      {% endif %}
+    </div>
+    <h2>Welcome back, {{ current_user.full_name or 'learner' }}.</h2>
+    <p>
+      {% if days_left is not none %}
+        {% if days_left > 0 %}{{ days_left }} days until your target exam date.{% elif days_left == 0 %}Your target exam date is today.{% else %}Your target exam date has passed. Keep going at your own pace.{% endif %}
+      {% else %}
+        Choose a target exam date to get a personalized countdown and weekly plan.
+      {% endif %}
+      {% if current_user.target_score_pct %} Target school cutoff: <strong>{{ '%.0f'|format(current_user.target_score_pct) }}%</strong>.{% endif %}
+    </p>
+    <div class="student-actions">
+      <a class="button button--teas" href="{{ url_for('student.practice') }}">Continue practice</a>
+      <a class="button button--outline" href="{{ url_for('student.settings') }}">Update goals</a>
+    </div>
+  </section>
+
+  {% if resume_attempt %}
+  <section class="portal-alert portal-alert--warning" data-resume-banner>
+    <span><strong>Resume in-progress exam:</strong> {{ resume_attempt['title'] }}</span>
+    <a href="{{ url_for('student.attempt', attempt_id=resume_attempt['id']) }}">Resume attempt</a>
+  </section>
+  {% endif %}
+
+  {% if nudges %}
+  <section class="student-stack" aria-label="Study nudges">
+    {% for nudge in nudges %}
+    <article class="student-card student-nudge" data-nudge data-nudge-id="{{ nudge.id }}">
+      <button class="student-nudge__dismiss" type="button" aria-label="Dismiss {{ nudge.title }}" data-dismiss-nudge>×</button>
+      <p class="portal-kicker">Study nudge</p>
+      <h3>{{ nudge.title }}</h3>
+      {% if nudge.id.startswith('announcement-') %}
+        <div>{{ nudge.body|safe }}</div>
+      {% else %}
+        <p>{{ nudge.body }}</p>
+      {% endif %}
+      {% if nudge.href %}<a class="student-card-link" href="{{ nudge.href }}">{{ nudge.action }}</a>{% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="student-kpis" aria-label="Study progress">
+    <div class="student-kpi"><strong>{{ summary['completed'] }}</strong><span>Completed attempts</span></div>
+    <div class="student-kpi"><strong>{% if summary['average_score'] is not none %}{{ '%.1f'|format(summary['average_score']) }}%{% else %}—{% endif %}</strong><span>Average score</span></div>
+    <div class="student-kpi"><strong>{{ (study_seconds // 3600)|int }}h {{ ((study_seconds % 3600) // 60)|int }}m</strong><span>Study time logged</span></div>
+    <div class="student-kpi"><strong>{{ due_count }}</strong><span>Missed due today</span></div>
+  </section>
+
+  <section class="student-card">
+    <div class="student-inline" style="justify-content:space-between">
+      <div><p class="portal-kicker">Your next seven days</p><h2>Weekly study plan</h2></div>
+      <span class="student-badge">{{ active_subjects|length }} active subject{{ 's' if active_subjects|length != 1 else '' }}</span>
+    </div>
+    <p class="portal-muted">A focused checklist shaped by your goals and recent missed topics.</p>
+    <div data-weekly-plan>
+      {% for task in weekly_tasks %}
+      <div class="student-plan-task">
+        <input type="checkbox" id="plan-{{ task.date }}-{{ loop.index }}" data-plan-task="{{ task.date }}-{{ loop.index }}">
+        <label for="plan-{{ task.date }}-{{ loop.index }}">
+          <strong>{{ task.day }} · {{ task.focus }}</strong>
+          <span>{{ task.action }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="student-grid">
+    <article class="student-card">
+      <p class="portal-kicker">Stay on track</p><h2>Practice ladders</h2>
+      <p>Build momentum through short subject-based practice tests.</p>
+      <a class="student-card-link" href="{{ url_for('student.practice') }}">Browse practice tests</a>
+    </article>
+    <article class="student-card">
+      <p class="portal-kicker">Exam readiness</p><h2>Full simulations</h2>
+      <p>Preview section timing and complete published simulations for your track.</p>
+      <a class="student-card-link" href="{{ url_for('student.simulations') }}">View simulations</a>
+    </article>
+  </section>
+</div>
+{% endblock %}

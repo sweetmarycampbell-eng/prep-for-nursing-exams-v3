@@ -1,0 +1,46 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Spaced repetition</p><h2>Missed questions</h2>
+    <p>Practice missed scored questions again as they become due. Correct answers move forward through the Leitner boxes; a missed answer returns to Box 1.</p>
+    <div class="student-kpis">
+      <div class="student-kpi"><strong>{{ due_count }}</strong><span>Due today</span></div>
+      {% for box in range(1,6) %}<div class="student-kpi"><strong>{{ box_counts.get(box,0) }}</strong><span>Box {{ box }}</span></div>{% endfor %}
+    </div>
+    <form class="student-form" method="get" action="{{ url_for('student.missed') }}">
+      <label for="missed-subject">Subject
+        <select id="missed-subject" name="subject">
+          <option value="">All subjects</option>
+          {% for item in subjects %}<option value="{{ item }}" {% if item == selected_subject %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="student-actions">
+        <button class="student-button" type="submit">Filter</button>
+        {% if due_count %}<a class="student-button student-button--primary" href="{{ url_for('student.missed_review',subject=selected_subject) }}">Start Daily Review ({{ due_count }})</a>{% else %}<span class="student-button" aria-disabled="true">No questions due</span>{% endif %}
+      </div>
+    </form>
+  </section>
+  {% for item in missed_questions %}
+  <article class="student-card">
+    <div class="student-inline"><span class="student-badge">{{ item.subject }}</span>
+      {% if item.subtopic %}<span class="student-badge">{{ item.subtopic }}</span>{% endif %}
+      {% if item.is_mastered %}<span class="student-badge">Mastered</span>{% else %}<span class="student-badge">Box {{ item.leitner_box }}</span>{% endif %}
+    </div>
+    <div>{{ item.stem_html|safe }}</div>
+    {% if item.rationale_concept %}<p><strong>Concept:</strong> {{ item.rationale_concept|render_text }}</p>{% endif %}
+    {% if item.rationale_steps %}<p><strong>Review:</strong> {{ item.rationale_steps|render_text }}</p>{% endif %}
+    <p class="portal-muted">Next review: {{ item.next_review_at or 'Not scheduled' }}</p>
+    <button class="student-button" type="button" data-open-flag="{{ item.question_id }}">Report an issue</button>
+  </article>
+  {% else %}<p class="student-empty">No missed questions match this subject. Incorrect scored answers appear here after you submit an attempt.</p>{% endfor %}
+</div>
+<dialog class="student-modal" data-flag-dialog aria-labelledby="flag-title">
+  <form method="post" action="#" data-flag-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="attempt_id" value="">
+    <h2 id="flag-title">Report a question issue</h2>
+    <label>Reason<select name="reason" required><option value="content_error">Content error</option><option value="answer_key">Answer key</option><option value="typo">Typo</option><option value="accessibility">Accessibility</option><option value="other">Other</option></select></label>
+    <label>Details<textarea name="student_note" maxlength="2000"></textarea></label>
+    <div class="student-actions"><button class="student-button student-button--primary" type="submit">Send report</button><button class="student-button" type="button" data-close-dialog>Cancel</button></div>
+  </form>
+</dialog>
+{% endblock %}

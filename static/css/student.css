@@ -1,0 +1,84 @@
+.student-stack { display: grid; gap: 20px; }
+.student-hero, .student-card {
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  background: var(--portal-surface);
+  color: var(--portal-ink);
+}
+.student-hero { padding: clamp(22px, 4vw, 36px); }
+.student-hero h2 { margin: 8px 0; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.student-hero p { color: var(--portal-muted); }
+.student-card { padding: 22px; }
+.student-card h2, .student-card h3 { margin: 0 0 12px; }
+.student-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.student-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.student-kpi { padding: 17px; border: 1px solid var(--portal-border); border-radius: 11px; background: var(--portal-surface); }
+.student-kpi strong { display: block; color: var(--portal-ink); font-family: var(--font-display); font-size: 1.5rem; }
+.student-kpi span { color: var(--portal-muted); font-size: 0.82rem; }
+.student-inline, .student-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.student-actions { margin-top: 16px; }
+.student-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 1px solid var(--portal-border); border-radius: 999px; color: var(--portal-muted); font-size: 0.75rem; font-weight: 700; }
+.student-badge--track { border-color: var(--track-accent); background: var(--track-tint); color: var(--track-accent); }
+.student-locked { color: var(--portal-warning); }
+.student-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.student-list-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px; border: 1px solid var(--portal-border); border-radius: 10px; }
+.student-list-item p { margin: 5px 0 0; color: var(--portal-muted); }
+.student-list-item a { min-height: 44px; display: inline-flex; align-items: center; }
+.student-nudge { position: relative; padding-right: 56px; border-color: rgba(var(--track-rgb), 0.28); background: rgba(var(--track-rgb), 0.06); }
+.student-nudge__dismiss { position: absolute; top: 10px; right: 10px; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--portal-muted); cursor: pointer; font-size: 1.2rem; }
+.student-nudge__dismiss:hover { background: var(--track-tint); color: var(--track-accent); }
+.student-plan-task { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--portal-border); }
+.student-plan-task:last-child { border-bottom: 0; }
+.student-plan-task input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--track-accent); }
+.student-plan-task label { cursor: pointer; }
+.student-plan-task strong { display: block; }
+.student-plan-task span { color: var(--portal-muted); font-size: 0.85rem; }
+.student-table { min-width: 640px; }
+.student-table .is-muted { color: var(--portal-muted); }
+.student-form { display: grid; gap: 16px; max-width: 680px; }
+.student-form label { display: grid; gap: 6px; color: var(--portal-ink); font-weight: 600; }
+.student-form input, .student-form select, .student-form textarea {
+  width: 100%; min-height: 46px; padding: 10px 12px;
+  border: 1px solid var(--portal-control-border); border-radius: 8px;
+  background: var(--portal-input); color: var(--portal-ink); font: inherit;
+}
+.student-form textarea { min-height: 110px; resize: vertical; }
+.student-subject-checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.student-subject-checklist label { display: flex; align-items: center; gap: 9px; font-weight: 500; }
+.student-subject-checklist input { width: 18px; min-height: 18px; accent-color: var(--track-accent); }
+.student-copy-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.student-copy-row input { flex: 1 1 280px; min-height: 46px; padding: 10px 12px; border: 1px solid var(--portal-control-border); border-radius: 8px; background: var(--portal-input); color: var(--portal-ink); }
+.student-card-link { color: var(--track-accent); font-weight: 700; }
+.analytics-chart { position: relative; min-height: 280px; }
+.leitner-order-list { display: grid; gap: 10px; padding-left: 28px; }
+.leitner-order-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px; border: 1px solid var(--portal-border); border-radius: 10px; }
+.leitner-hotspot { position: relative; width: min(100%, 720px); margin-block: 16px; }
+.leitner-hotspot img { display: block; width: 100%; height: auto; }
+.leitner-hotspot-pin { position: absolute; width: 18px; height: 18px; border: 3px solid var(--surface); border-radius: 50%; background: var(--track-accent); transform: translate(-50%, -50%); }
+.student-flip-card { min-height: 220px; display: grid; align-content: center; gap: 14px; cursor: pointer; }
+.student-flip-card [data-card-back] { display: none; }
+.student-flip-card.is-flipped [data-card-front] { display: none; }
+.student-flip-card.is-flipped [data-card-back] { display: block; }
+.student-error { color: var(--portal-error); }
+.student-empty { padding: 24px; border: 1px dashed var(--portal-border); border-radius: 10px; color: var(--portal-muted); text-align: center; }
+.student-modal { width: min(560px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--portal-border); border-radius: 14px; background: var(--portal-surface); color: var(--portal-ink); }
+.student-modal::backdrop { background: rgba(var(--ink-rgb), 0.55); }
+.student-modal button, .student-button {
+  min-height: 44px; padding: 9px 14px; border: 1px solid var(--portal-control-border);
+  border-radius: 8px; background: var(--portal-surface); color: var(--portal-ink);
+  cursor: pointer; font: inherit; font-weight: 700;
+}
+.student-button--primary { border-color: var(--track-accent); background: var(--track-accent); color: var(--color-on-accent); }
+.student-button:hover, .student-modal button:hover { border-color: var(--track-accent); }
+.student-button:focus-visible, .student-modal button:focus-visible, .student-form :focus-visible { outline: 3px solid rgba(var(--track-rgb), 0.35); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .student-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .student-grid { grid-template-columns: 1fr; }
+  .student-card { padding: 17px; }
+  .student-list-item { flex-direction: column; }
+  .student-subject-checklist { grid-template-columns: 1fr; }
+  .leitner-order-list li { align-items: flex-start; flex-direction: column; }
+}

@@ -1,0 +1,26 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Study together</p><h2>Invite a study buddy</h2>
+    <p>Share your referral link with a friend preparing for a nursing entrance exam.</p>
+    <div class="student-inline"><span class="student-badge">Your code: <strong>{{ current_user.referral_code }}</strong></span></div>
+    <div class="student-copy-row"><input id="referral-link" type="url" readonly value="{{ referral_url }}" aria-label="Your referral link">
+      <button class="student-button student-button--primary" type="button" data-copy-referral>Copy link</button><span data-copy-toast role="status" aria-live="polite"></span></div>
+  </section>
+  <section class="student-kpis">
+    <div class="student-kpi"><strong>{{ referral_totals.pending }}</strong><span>Pending referrals</span></div>
+    <div class="student-kpi"><strong>{{ referral_totals.rewarded }}</strong><span>Rewarded referrals</span></div>
+    <div class="student-kpi"><strong>{{ referrals|length }}</strong><span>Total referrals</span></div>
+    <div class="student-kpi"><strong>{{ 'TEAS 7' if active_track == 'teas7' else 'HESI A2' }}</strong><span>Active track</span></div>
+  </section>
+  <section class="student-card"><h2>Referral activity</h2>
+    <p class="portal-muted">Any bonus days or study-drill reward is applied only after a referred friend completes checkout or otherwise qualifies. Pending referrals are not yet rewards.</p>
+    <div class="portal-table-wrap"><table class="portal-table student-table">
+      <thead><tr><th>Study buddy</th><th>Status</th><th>Joined</th><th>Bonus days</th></tr></thead>
+      <tbody>{% for item in referrals %}
+        <tr><td>{{ item.full_name or 'Referred learner' }}</td><td>{{ item.status|title }}</td><td>{{ item.created_at[:10] }}</td><td>{{ item.bonus_days_awarded }}</td></tr>
+      {% else %}<tr><td colspan="4">No referrals yet. Share your link to invite your first study buddy.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

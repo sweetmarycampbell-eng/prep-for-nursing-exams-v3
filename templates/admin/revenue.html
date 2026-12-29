@@ -1,0 +1,31 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  <section class="portal-content-card"><p class="portal-kicker">Admin only</p><h2>Conversion funnel</h2>
+    <div class="admin-kpi-grid">
+      {% for step in report.funnel %}
+      <article class="admin-kpi-card"><span>{{ step.label }}</span><strong class="admin-kpi-value">{{ step.count }}</strong>
+        <div class="admin-funnel-track"><span style="width:{{ step.conversion_pct or 0 }}%"></span></div>
+        <small>{{ '%.1f%% of registered students'|format(step.conversion_pct) if step.conversion_pct is not none else 'No registered students yet' }}</small>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="portal-content-card"><h2>Successful payments — totals kept separate by currency</h2>
+    <div class="admin-kpi-grid">
+      {% for currency, totals in report.currency_totals.items() %}
+      <article class="admin-kpi-card"><span>{{ currency }}</span><strong class="admin-kpi-value">{{ '%.2f'|format(totals.amount) }} {{ currency }}</strong><small>{{ totals.transactions }} successful transactions</small>
+        <h3>By track</h3>{% for track, item in totals.by_track.items() %}<p>{{ track }} · {{ '%.2f'|format(item.amount_minor/100) }} {{ currency }} · {{ item.transactions }} payments</p>{% else %}<p>No successful payments.</p>{% endfor %}
+        <h3>By plan</h3>{% for plan, item in totals.by_plan.items() %}<p>{{ plan }} · {{ '%.2f'|format(item.amount_minor/100) }} {{ currency }} · {{ item.transactions }} payments</p>{% else %}<p>No successful payments.</p>{% endfor %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="portal-content-card"><div class="student-inline"><h2>Transactions</h2><a class="button button--outline" href="{{ url_for('admin.revenue_export') }}">Export CSV</a></div>
+    <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Date</th><th>Reference</th><th>Student</th><th>Track</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>{% for row in report.transactions %}<tr><td>{{ row.created_at }}</td><td>{{ row.reference }}</td><td>{{ row.email or '—' }}</td><td>{{ row.track }}</td><td>{{ row.plan_name or '—' }}</td><td>{{ '%.2f'|format(row.amount_minor/100) }} {{ row.currency }}</td><td>{{ row.status }}</td></tr>
+      {% else %}<tr><td colspan="7">No payment transactions recorded yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

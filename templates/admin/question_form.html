@@ -1,0 +1,138 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card admin-question-editor">
+  <div class="admin-section-heading">
+    <div><p class="portal-kicker">Central question bank</p><h2>{{ 'Edit question' if question_id else 'Create question' }}</h2></div>
+    {% if question_id %}
+      <div class="admin-quick-actions">
+        <form method="post" action="{{ url_for('admin.question_duplicate',question_id=question_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--outline" type="submit">Duplicate / Clone Question</button></form>
+        <form method="post" action="{{ url_for('admin.question_delete',question_id=question_id) }}" data-confirm="Linked questions will be preserved. Delete this question only if unlinked?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--outline" type="submit">Delete question</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+  {% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
+  <script type="application/json" data-subject-presets>{{ subjects_by_track|tojson }}</script>
+  <form class="portal-form admin-form-grid" method="post" enctype="multipart/form-data" data-question-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Track<select class="text-input" name="track" id="question-track" required>
+      <option value="teas7" {% if values.track == 'teas7' %}selected{% endif %}>ATI TEAS 7</option>
+      <option value="hesi_a2" {% if values.track == 'hesi_a2' %}selected{% endif %}>HESI A2</option>
+    </select></label>
+    <label>Subject<select class="text-input" name="subject" id="question-subject" required>
+      {% for subject in subjects_by_track.get(values.track,{}) %}
+        <option value="{{ subject }}" {% if values.subject == subject %}selected{% endif %}>{{ subject }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Question type<select class="text-input" name="question_type" id="question-type" required>
+      {% for kind in question_types %}<option value="{{ kind }}" {% if values.question_type == kind %}selected{% endif %}>{{ kind.replace('_',' ')|title }}</option>{% endfor %}
+    </select></label>
+    <label>Difficulty<select class="text-input" name="difficulty">{% for value in difficulties %}<option value="{{ value }}" {% if values.difficulty == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></label>
+    <label>QA status<select class="text-input" name="qa_status">{% for value in statuses %}<option value="{{ value }}" {% if values.qa_status == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></label>
+    <label>Subtopic<input class="text-input" name="subtopic" maxlength="120" value="{{ values.subtopic }}"></label>
+    <label>Shared passage<select class="text-input" name="passage_id" data-passage-select><option value="">No passage</option>{% for passage in passages %}<option value="{{ passage.id }}" data-track="{{ passage.track }}" data-subject="{{ passage.subject }}" {% if values.passage_id|string == passage.id|string %}selected{% endif %}>{{ passage.title or passage.passage_key or ('Passage #' ~ passage.id) }}</option>{% endfor %}</select></label>
+    <label class="admin-check"><input type="checkbox" name="is_unscored_pretest" value="1" {% if values.is_unscored_pretest %}checked{% endif %}> Unscored pretest item</label>
+
+    <div class="admin-form-wide rich-field">
+      <label for="question-stem">Question stem</label>
+      <div class="rich-toolbar" role="toolbar" aria-label="Question stem formatting">
+        {% for format in ['strong','em','u'] %}<button type="button" data-format="{{ format }}" data-target="question-stem" aria-label="Insert {{ format }}">{{ format[0]|upper }}</button>{% endfor %}
+        {% for symbol in ['x²','x₂','•','—','–','÷','×','−','±','≠','≈','≤','≥','√','π','°','→','⇌','Δ','µ','½','¼','¾','⅓','⅔','·','∞'] %}<button type="button" data-symbol="{{ symbol }}" data-target="question-stem" aria-label="Insert {{ symbol }}">{{ symbol }}</button>{% endfor %}
+      </div>
+      <textarea class="text-input admin-textarea" id="question-stem" name="stem" rows="6" required maxlength="30000" data-auto-grow data-preview-source>{{ values.stem }}</textarea>
+      <button class="admin-text-button" type="button" data-preview-toggle="stem-preview">Show live student preview</button>
+      <div class="admin-student-preview" id="stem-preview" hidden>{{ preview_stem|render_text }}</div>
+    </div>
+    <div class="admin-form-wide admin-option-editor" data-options-editor>
+      <div class="admin-section-heading"><div><h3>Answer options</h3><p>MCQ uses one correct option; SATA supports multiple; ordered ranks every item.</p></div><button class="button button--small button--outline" type="button" data-add-option>Add option</button></div>
+      <div class="admin-option-list">
+        {% set option_count = [4, options|length]|max %}
+        {% for index in range(option_count) %}
+          {% set option = options[index] if index < options|length else none %}
+          {% set option_key = option.option_key if option else 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[index] %}
+          <div class="admin-option-row" data-option-row>
+            <label class="admin-correct-option"><input type="checkbox" name="correct_options" value="{{ option_key }}" {% if option and (option.is_correct or option_key in correct_options) %}checked{% elif option_key in correct_options %}checked{% endif %} data-correct-choice aria-label="Mark option {{ option_key }} correct"><span>{{ option_key }}</span></label>
+            <input type="hidden" name="option_key" value="{{ option_key }}">
+            <label>Option text<textarea class="text-input admin-textarea" name="option_text" rows="2" data-auto-grow>{{ option.text_html if option else '' }}</textarea></label>
+            <label>Distractor rationale<input class="text-input" name="option_rationale" value="{{ option.distractor_rationale if option else '' }}"></label>
+            <label class="admin-order-field">Correct order<input class="text-input" type="number" name="correct_order" min="1" max="26" value="{{ option.correct_order if option and option.correct_order else '' }}"></label>
+            <button type="button" class="admin-icon-button" data-remove-option aria-label="Remove option {{ option_key }}">Remove</button>
+          </div>
+        {% endfor %}
+      </div>
+      <template data-option-template>
+        <div class="admin-option-row" data-option-row>
+          <label class="admin-correct-option"><input type="checkbox" name="correct_options" data-correct-choice><span>Option</span></label>
+          <input type="hidden" name="option_key" value="">
+          <label>Option text<textarea class="text-input admin-textarea" name="option_text" rows="2" data-auto-grow></textarea></label>
+          <label>Distractor rationale<input class="text-input" name="option_rationale"></label>
+          <label class="admin-order-field">Correct order<input class="text-input" type="number" name="correct_order" min="1" max="26"></label>
+          <button type="button" class="admin-icon-button" data-remove-option>Remove</button>
+        </div>
+      </template>
+    </div>
+
+    <div class="admin-form-wide" data-fill-blank-fields>
+      <h3>Fill-in-the-blank answers</h3>
+      <label>Accepted text answers <span class="optional">(one per line)</span>
+        <textarea class="text-input admin-textarea" name="accepted_text_answers" rows="3" data-auto-grow>{{ values.accepted_text_answers }}</textarea>
+      </label>
+      <div class="admin-form-grid">
+        <label>Optional numeric value<input class="text-input" name="numeric_value" type="number" step="any" value="{{ values.numeric_value }}"></label>
+        <label>Optional numeric tolerance<input class="text-input" name="numeric_tolerance" type="number" min="0" step="any" value="{{ values.numeric_tolerance }}"></label>
+      </div>
+    </div>
+
+    <div class="admin-form-wide" data-hotspot-fields>
+      <h3>Hotspot image &amp; target</h3>
+      {% if image_url %}
+        <div class="hotspot-selector" data-hotspot-selector>
+          <img src="{{ image_url }}" alt="Uploaded hotspot question image" draggable="false" data-hotspot-image>
+          <div class="hotspot-selection" data-hotspot-selection
+               style="left:{{ values.x or 0 }}%;top:{{ values.y or 0 }}%;width:{{ values.width or 0 }}%;height:{{ values.height or 0 }}%"></div>
+        </div>
+        <label class="admin-check"><input type="checkbox" name="remove_image" value="1" {% if request.form.get('remove_image') == '1' %}checked{% endif %}> Remove current image</label>
+      {% else %}
+        <p class="admin-empty-note">Upload a JPG, PNG, GIF, or WebP image up to 5 MB, then drag to select the answer area.</p>
+      {% endif %}
+      <label>Hotspot image<input class="text-input" type="file" name="hotspot_image" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"></label>
+      <div class="admin-form-grid">
+        <label>Left (%)<input class="text-input" name="hotspot_x" type="number" min="0" max="100" step="any" value="{{ values.x }}"></label>
+        <label>Top (%)<input class="text-input" name="hotspot_y" type="number" min="0" max="100" step="any" value="{{ values.y }}"></label>
+        <label>Width (%)<input class="text-input" name="hotspot_width" type="number" min="0" max="100" step="any" value="{{ values.width }}"></label>
+        <label>Height (%)<input class="text-input" name="hotspot_height" type="number" min="0" max="100" step="any" value="{{ values.height }}"></label>
+      </div>
+    </div>
+
+    <div class="admin-form-wide rich-field">
+      <label for="rationale-concept">Rationale concept</label>
+      <div class="rich-toolbar" role="toolbar" aria-label="Rationale formatting">
+        {% for format in ['strong','em','u'] %}<button type="button" data-format="{{ format }}" data-target="rationale-concept" aria-label="Insert {{ format }}">{{ format[0]|upper }}</button>{% endfor %}
+        {% for symbol in ['÷','×','−','√','π','°','Δ','µ','≤','≥','≈','≠','→','⇌','½','¼','¾','⅓','⅔'] %}<button type="button" data-symbol="{{ symbol }}" data-target="rationale-concept" aria-label="Insert {{ symbol }}">{{ symbol }}</button>{% endfor %}
+      </div>
+      <textarea class="text-input admin-textarea" id="rationale-concept" name="rationale_concept" rows="3" data-auto-grow data-preview-source>{{ values.rationale_concept }}</textarea>
+      <button class="admin-text-button" type="button" data-preview-toggle="concept-preview">Show live student preview</button>
+      <div class="admin-student-preview" id="concept-preview" hidden>{{ values.rationale_concept|render_text }}</div>
+    </div>
+    <div class="admin-form-wide rich-field">
+      <label for="rationale-steps">Rationale steps</label>
+      <div class="rich-toolbar" role="toolbar" aria-label="Rationale steps formatting">
+        {% for format in ['strong','em','u'] %}<button type="button" data-format="{{ format }}" data-target="rationale-steps" aria-label="Insert {{ format }}">{{ format[0]|upper }}</button>{% endfor %}
+        {% for symbol in ['÷','×','−','√','π','°','Δ','µ','≤','≥','≈','≠','→','⇌','½','¼','¾','⅓','⅔'] %}<button type="button" data-symbol="{{ symbol }}" data-target="rationale-steps" aria-label="Insert {{ symbol }}">{{ symbol }}</button>{% endfor %}
+      </div>
+      <textarea class="text-input admin-textarea" id="rationale-steps" name="rationale_steps" rows="4" data-auto-grow data-preview-source>{{ values.rationale_steps }}</textarea>
+      <button class="admin-text-button" type="button" data-preview-toggle="steps-preview">Show live student preview</button>
+      <div class="admin-student-preview" id="steps-preview" hidden>{{ values.rationale_steps|render_text }}</div>
+    </div>
+    <label class="admin-form-wide">Distractor notes JSON (option keys only; no "general")
+      <textarea class="text-input admin-textarea" name="distractor_notes_json" rows="3" data-auto-grow>{{ question.distractor_notes_json if question and not request.form else request.form.get('distractor_notes_json','{}') }}</textarea>
+    </label>
+    <label class="admin-form-wide">Mnemonic<input class="text-input" name="mnemonic" value="{{ values.mnemonic }}"></label>
+    <div class="admin-form-actions admin-form-wide">
+      <button class="button button--teas" type="submit">Save question</button>
+      <a class="button button--outline" href="{{ url_for('admin.questions_list') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

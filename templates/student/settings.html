@@ -1,0 +1,23 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="student-card">
+  <p class="portal-kicker">Personalize your plan</p><h2>Goal &amp; subjects</h2>
+  <p>Set a target date and cutoff. Your weekly plan and study nudges use these preferences.</p>
+  {% if error %}<p class="student-error" role="alert">{{ error }}</p>{% endif %}
+  <form class="student-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="target_exam_date">Target exam date<input id="target_exam_date" name="target_exam_date" type="date" value="{{ current_user.target_exam_date or '' }}"></label>
+    <label for="target_score_pct">Target school cutoff (%)<input id="target_score_pct" name="target_score_pct" type="number" min="50" max="100" step="0.1" value="{{ current_user.target_score_pct if current_user.target_score_pct is not none else '' }}"></label>
+    {% if active_track == 'hesi_a2' %}
+    <fieldset><legend>HESI A2 subjects to prioritize</legend><div class="student-subject-checklist">
+      {% for subject in subjects %}<label><input type="checkbox" name="hesi_subjects" value="{{ subject }}" {% if subject in selected_subjects %}checked{% endif %}>{{ subject }}</label>{% endfor %}
+    </div></fieldset>
+    {% endif %}
+    <fieldset><legend>Study reminder emails</legend>
+      <label><input type="radio" name="email_nudges_opt_in" value="1" {% if current_user.email_nudges_opt_in %}checked{% endif %}> Send me study reminders</label>
+      <label><input type="radio" name="email_nudges_opt_in" value="0" {% if not current_user.email_nudges_opt_in %}checked{% endif %}> Keep reminders in my portal only</label>
+    </fieldset>
+    <button class="student-button student-button--primary" type="submit">Save study goals</button>
+  </form>
+</section>
+{% endblock %}

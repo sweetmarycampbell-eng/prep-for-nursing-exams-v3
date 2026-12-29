@@ -1,0 +1,47 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading">
+    <div><h2>Exam library</h2><p>Filter and manage exam blueprints, publishing, and practice ladders.</p></div>
+    <a class="button button--teas" href="{{ url_for('admin.exam_new') }}">+ New Exam</a>
+  </div>
+  <form class="admin-filter-form" method="get">
+    <label>Track<select class="text-input" name="track"><option value="">All tracks</option>
+      <option value="teas7" {% if filters.track == 'teas7' %}selected{% endif %}>ATI TEAS 7</option>
+      <option value="hesi_a2" {% if filters.track == 'hesi_a2' %}selected{% endif %}>HESI A2</option>
+    </select></label>
+    <label>Subject<select class="text-input" name="subject"><option value="">All subjects</option>
+      {% for track, subjects in subjects_by_track.items() %}{% for subject in subjects %}
+        <option value="{{ subject }}" {% if filters.subject == subject %}selected{% endif %}>{{ subject }}</option>
+      {% endfor %}{% endfor %}
+    </select></label>
+    <label>Exam kind<select class="text-input" name="exam_kind"><option value="">All kinds</option>
+      {% for kind in exam_kinds %}<option value="{{ kind }}" {% if filters.exam_kind == kind %}selected{% endif %}>{{ kind.replace('_',' ')|title }}</option>{% endfor %}
+    </select></label>
+    <label>Publication<select class="text-input" name="is_published">
+      <option value="">All</option><option value="1" {% if filters.is_published == '1' %}selected{% endif %}>Published</option>
+      <option value="0" {% if filters.is_published == '0' %}selected{% endif %}>Draft</option>
+    </select></label>
+    <button class="button button--small" type="submit">Apply filters</button>
+  </form>
+  <div class="portal-table-wrap">
+    <table class="portal-table">
+      <thead><tr><th>Exam</th><th>Track / subject</th><th>Kind</th><th>Questions</th><th>Attempts</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for exam in exams %}
+        <tr>
+          <td><a href="{{ url_for('admin.exam_detail',exam_id=exam.id) }}">{{ exam.title }}</a><small>{{ exam.slug }}</small></td>
+          <td>{{ 'ATI TEAS 7' if exam.track == 'teas7' else 'HESI A2' }}<small>{{ exam.subject or 'All Subjects' }}</small></td>
+          <td>{{ exam.exam_kind.replace('_',' ')|title }}</td>
+          <td>{{ exam.question_count }}</td><td>{{ exam.attempt_count }}</td>
+          <td><span class="portal-pill">{{ 'Published' if exam.is_published else 'Draft' }}</span></td>
+          <td><a href="{{ url_for('admin.exam_edit',exam_id=exam.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">No exams match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

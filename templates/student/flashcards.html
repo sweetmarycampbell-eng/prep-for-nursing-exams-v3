@@ -1,0 +1,20 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Study hub</p><h2>Flashcards</h2>
+    <form method="get" class="student-inline"><label for="flash-subject">Subject</label>
+      <select id="flash-subject" name="subject" class="text-input"><option value="">All subjects</option>
+        {% for subject in subjects %}<option value="{{ subject }}" {% if selected_subject == subject %}selected{% endif %}>{{ subject }}</option>{% endfor %}
+      </select><button class="student-button" type="submit">Filter</button>
+    </form>
+  </section>
+  {% for card in flashcards %}
+  <button class="student-card student-flip-card" type="button" data-flip-card aria-pressed="false">
+    <span class="student-badge">{{ card.subject or 'Review' }}{% if card.subtopic %} · {{ card.subtopic }}{% endif %}</span>
+    <span data-card-front>{{ card.front_html|safe }}</span>
+    <span data-card-back>{{ card.back_html|safe }}{% if card.mnemonic %}<br><strong>Memory cue:</strong> {{ card.mnemonic|render_text }}{% endif %}</span>
+    <span class="portal-muted" data-flip-hint>Tap to reveal · tap again to return</span>
+  </button>
+  {% else %}<p class="student-empty">No published flashcards are available for this filter yet.</p>{% endfor %}
+</div>
+{% endblock %}

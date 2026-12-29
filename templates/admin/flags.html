@@ -1,0 +1,11 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading"><div><p class="portal-kicker">Content quality</p><h2>QA question flags</h2></div></div>
+  <form class="admin-filter-form" method="get"><label>Status<select class="text-input" name="status"><option value="">All</option>{% for item in statuses %}<option value="{{ item }}" {% if status==item %}selected{% endif %}>{{ item|title }}</option>{% endfor %}</select></label><label>Reason<select class="text-input" name="reason"><option value="">All reasons</option>{% for item in reasons %}<option value="{{ item }}" {% if reason==item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label><button class="button button--outline" type="submit">Filter</button></form>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Question</th><th>Reported</th><th>Reason / details</th><th>Resolution</th></tr></thead><tbody>
+  {% for flag in flags %}<tr><td><span class="portal-pill">{{ flag.track }}</span><small>{{ flag.subject }} · {{ flag.question_type }}</small><a class="admin-table-link" href="{{ url_for('admin.question_edit',question_id=flag.question_id) }}">Edit question #{{ flag.question_id }}</a><div class="admin-table-excerpt">{{ flag.stem_html|striptags|truncate(160) }}</div></td><td>{{ flag.reporter_email }}<small>{{ flag.created_at }}</small></td><td><strong>{{ flag.reason }}</strong><p>{{ flag.details or '' }}</p></td><td><form method="post" action="{{ url_for('admin.flag_update',flag_id=flag.id) }}" class="admin-inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="text-input" name="status">{% for item in statuses %}<option value="{{ item }}" {% if flag.status==item %}selected{% endif %}>{{ item|title }}</option>{% endfor %}</select><textarea class="text-input" name="admin_resolution_note" rows="2" placeholder="Resolution note">{{ flag.admin_resolution_note or '' }}</textarea><button class="button button--small button--outline" type="submit">Save</button></form></td></tr>
+  {% else %}<tr><td colspan="4" class="admin-empty-note">No question flags match these filters.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading"><div><p class="portal-kicker">Question bank</p><h2>Bulk CSV import</h2><p>Preview validates the upload without writing to the database. Confirmation commits the valid rows atomically.</p></div>
+    <a class="button button--outline" href="{{ url_for('admin.question_import_template') }}">Download 23-column template</a>
+  </div>
+  <p class="admin-empty-note">Accepts the current 23-column UTF-8 template and compatible 14-column files. Hotspot image filenames must already exist in the validated uploads folder.</p>
+  {% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
+  {% if preview_rows is defined %}
+    <section class="admin-import-preview">
+      <h3>Dry-run preview · {{ preview_rows|length }} row(s)</h3>
+      {% if import_errors %}<div class="portal-alert portal-alert--error" role="alert"><ul>{% for message in import_errors %}<li>{{ message }}</li>{% endfor %}</ul></div>{% endif %}
+      <form class="admin-form-actions" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--teas" type="submit" name="action" value="confirm" {% if not can_commit %}disabled{% endif %}>Confirm Import</button>
+        <button class="button button--outline" type="submit" name="action" value="discard">Discard preview</button>
+      </form>
+      <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>CSV row</th><th>Track / subject</th><th>Question</th><th>Result</th></tr></thead><tbody>
+        {% for row in preview_rows %}
+          <tr><td>{{ row.row_number }}</td><td>{{ row.track or '—' }}<small>{{ row.subject or '' }}</small></td>
+            <td>{{ row.stem or row.raw.get('stem','')|truncate(100) }}</td>
+            <td>{% if row.errors %}<span class="portal-pill">Error</span>{% elif row.skip %}<span class="portal-pill">Duplicate skipped</span>{% else %}<span class="portal-pill">Ready · {{ 'Published' if publish_immediately else 'Draft' }}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody></table></div>
+      <form class="admin-form-actions" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--teas" type="submit" name="action" value="confirm" {% if not can_commit %}disabled{% endif %}>Confirm Import</button>
+        <button class="button button--outline" type="submit" name="action" value="discard">Discard preview</button>
+      </form>
+    </section>
+  {% else %}
+    <form class="portal-form admin-import-form" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="preview">
+      <label>Question CSV<input class="text-input" name="csv_file" type="file" accept=".csv,text/csv" required></label>
+      <label class="admin-check"><input type="checkbox" name="skip_duplicates" value="1" checked> Skip normalized duplicate stems for the same track and subject</label>
+      <label class="admin-check"><input type="checkbox" name="publish_immediately" value="1"> Publish imported questions immediately (otherwise saved as drafts)</label>
+      <label>Optional target exam<select class="text-input" name="target_exam_id"><option value="">Do not attach</option>{% for exam in exams %}<option value="{{ exam.id }}">{{ exam.title }} · {{ exam.track }} · {{ exam.subject or 'All Subjects' }}</option>{% endfor %}</select></label>
+      <button class="button button--teas" type="submit">Dry-Run Preview</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

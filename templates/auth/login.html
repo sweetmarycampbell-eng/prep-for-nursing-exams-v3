@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section container">
+  <div class="auth-shell">
+    <aside class="card auth-aside">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-mark"></span>Student access</p>
+        <h1>Pick up where your preparation left off.</h1>
+        <p>Sign in to continue practice, revisit rationales, and track your progress.</p>
+      </div>
+      <p>Use your PrepForNursingExams account credentials.</p>
+    </aside>
+    <div class="card auth-form-card">
+      <h2>Log in</h2>
+      <p>Welcome back.</p>
+      {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<p class="form-success" role="status">{{ message }}</p>{% endfor %}
+      {% endwith %}
+      <form class="auth-form" method="post" action="{{ url_for('auth.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="track" value="{{ track }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label for="login-email">Email
+          <input class="text-input" id="login-email" name="email" type="email" autocomplete="username" maxlength="254" required>
+        </label>
+        <label for="login-password">Password
+          <input class="text-input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="button" type="submit">Log in securely</button>
+      </form>
+      <div class="auth-form-links">
+        <a href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+        <a href="{{ url_for('auth.register', track=track) }}">Create an account</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

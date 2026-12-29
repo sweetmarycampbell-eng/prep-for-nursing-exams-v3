@@ -1,0 +1,43 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack printable-report">
+  <section class="student-hero">
+    <p class="portal-kicker">{{ exam_attempt.track|upper }} · {{ exam_attempt.status|title }}</p>
+    <h2>{{ exam_attempt.exam_title }} — Score Report</h2>
+    <p>{{ exam_attempt.student_name or exam_attempt.student_email }} · Completed {{ exam_attempt.submitted_at or 'date unavailable' }}</p>
+    <div class="student-kpis">
+      <div class="student-kpi"><strong>{{ '%.1f'|format(exam_attempt.score_pct or 0) }}%</strong><span>Score</span></div>
+      <div class="student-kpi"><strong>{{ exam_attempt.correct_count }} / {{ exam_attempt.scored_questions }}</strong><span>Correct</span></div>
+      <div class="student-kpi"><strong>{{ exam_attempt.pass_score_pct }}%</strong><span>Exam pass-score reference</span></div>
+    </div>
+    <div class="student-actions no-print">
+      <button class="student-button" type="button" data-print-page>Print report</button>
+      <a class="student-button student-button--primary" href="{{ url_for('student.attempt_report_pdf',attempt_id=exam_attempt.id) }}">Download PDF</a>
+    </div>
+  </section>
+  <section class="student-card">
+    <h2>Question review</h2>
+    {% for question in report_questions %}
+      <article class="result-question">
+        <h3>Question {{ question.question_order }}{% if question.is_unscored_pretest %} · Unscored pretest{% endif %}</h3>
+        <div class="exam-stem">{{ question.stem_html|safe }}</div>
+        <p><strong>Your answer:</strong> {{ question.selected_answer if question.selected_answer is not none else 'No answer' }}</p>
+        <p><strong>Correct answer:</strong> {{ question.correct_answer_display }}</p>
+        <p><strong>Time:</strong> {{ question.time_spent_sec or 0 }} sec{% if question.answer_change_count %} · Changed {{ question.answer_change_count }} time(s){% endif %}</p>
+        {% if question.rationale_concept %}<p><strong>Concept:</strong> {{ question.rationale_concept|render_text }}</p>{% endif %}
+        {% if question.rationale_steps %}<p><strong>Rationale:</strong> {{ question.rationale_steps|render_text }}</p>{% endif %}
+      </article>
+    {% endfor %}
+  </section>
+</div>
+<style>
+@media print {
+  .portal-sidebar,.portal-topbar,.portal-flashes,.no-print,.portal-save-status { display:none !important; }
+  .portal-main { margin:0 !important; }
+  .portal-content { max-width:none !important; padding:0 !important; }
+  .student-card,.student-hero,.result-question { break-inside:avoid; box-shadow:none !important; }
+  body { background:var(--surface) !important; color:var(--ink) !important; }
+}
+</style>
+<script src="{{ url_for('static', filename='js/print_report.js') }}" defer></script>
+{% endblock %}

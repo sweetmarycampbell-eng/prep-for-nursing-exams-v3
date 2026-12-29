@@ -1,0 +1,206 @@
+import re
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from db import get_db, utcnow
+
+
+PUBLIC_PAGES = [
+    "/", "/teas-7", "/hesi-a2", "/free-practice", "/pricing",
+    "/reviews", "/faq", "/about", "/contact", "/terms", "/privacy",
+    "/refund-policy", "/copyright", "/login?track=teas7",
+    "/register?track=hesi_a2",
+]
+
+
+@pytest.mark.parametrize("path", PUBLIC_PAGES)
+def test_public_pages_have_unique_seo_and_no_placeholders(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    title_match = re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+    assert title_match
+    assert f'<meta property="og:image" content="' in html
+    assert "og-share.png" in html
+    for placeholder in ("[SUPPORT_EMAIL]", "[ADDRESS]", "[PHONE]", "[LEGAL_ENTITY]", "[LAST_UPDATED]", "[DOMAIN]"):
+        assert placeholder not in html
+    assert "draft terms" not in html.lower()
+    assert "still being built" not in html.lower()
+
+
+def test_public_page_titles_are_unique(client):
+    titles = []
+    for path in PUBLIC_PAGES:
+        html = client.get(path).get_data(as_text=True)
+        titles.append(re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL).group(1))
+    assert len(titles) == len(set(titles))
+
+
+def test_public_brand_marks_and_favicon_use_current_logo_assets(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/static/img/favicon-32x32.png?v=2"' in html
+    assert 'href="/static/img/apple-touch-icon.png?v=2"' in html
+    assert 'class="brand-logo brand-logo--light" src="/static/img/logo-mark.png"' in html
+    assert 'class="brand-logo brand-logo--dark" src="/static/img/logo-mark-dark.png"' in html
+    assert "favicon.svg" not in html
+
+    favicon = client.get("/favicon.ico")
+    assert favicon.status_code == 302
+    assert favicon.headers["Location"].endswith("/static/img/favicon-32x32.png")
+    image = client.get(favicon.headers["Location"])
+    assert image.status_code == 200
+    assert image.mimetype == "image/png"
+    assert image.data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_free_practice_only_lists_published_free_exams(app, client):
+    with app.app_context():
+        db = get_db()
+        common = ("teas7", "Reading", "free-public", "Published free sample", "free_sample", 1, 1)
+        db.execute(
+            """INSERT INTO exams (track,subject,slug,title,exam_kind,is_free,is_published,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?, ?, ?)""",
+            common + (utcnow(), utcnow()),
+        )
+        db.execute(
+            """INSERT INTO exams (track,subject,slug,title,exam_kind,is_free,is_published,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?, ?, ?)""",
+            ("teas7", "Reading", "free-draft", "Draft exam must remain hidden", "free_sample", 1, 0, utcnow(), utcnow()),
+        )
+        db.execute(
+            """INSERT INTO exams (track,subject,slug,title,exam_kind,is_free,is_published,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?, ?, ?)""",
+            ("teas7", "Reading", "paid-published", "Paid exam must remain hidden", "practice_ladder", 0, 1, utcnow(), utcnow()),
+        )
+        db.commit()
+    html = client.get("/free-practice?track=teas7").get_data(as_text=True)
+    assert "Published free sample" in html
+    assert "Draft exam must remain hidden" not in html
+    assert "Paid exam must remain hidden" not in html
+
+
+def test_reviews_only_show_approved_and_nav_link_is_conditional(app, client):
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "INSERT INTO users (email, full_name, role, created_at) VALUES (?,?,?,?)",
+            ("reviewer@example.com", "Reviewer", "student", utcnow()),
+        )
+        user_id = db.execute("SELECT id FROM users WHERE email=?", ("reviewer@example.com",)).fetchone()["id"]
+        for status, quote in [
+            ("pending", "Pending private review"),
+            ("rejected", "Rejected private review"),
+        ]:
+            db.execute(
+                """INSERT INTO student_reviews
+                   (user_id,track,display_name,rating,quote,source_context,status,created_at)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                (user_id, "teas7", "Student", 5, quote, "manual", status, utcnow()),
+            )
+        db.commit()
+    no_reviews = client.get("/")
+    nav_links = re.search(rb'<div class="nav-links">(.*?)</div>', no_reviews.data, re.DOTALL).group(1)
+    assert b'href="/reviews">Reviews</a>' not in nav_links
+    reviews_html = client.get("/reviews").get_data(as_text=True)
+    assert "Pending private review" not in reviews_html
+    assert "Rejected private review" not in reviews_html
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            """INSERT INTO student_reviews
+               (user_id,track,display_name,rating,quote,source_context,status,created_at,approved_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (user_id, "teas7", "Approved student", 4, "Approved public feedback", "manual", "approved", utcnow(), utcnow()),
+        )
+        db.commit()
+    nav_links = re.search(rb'<div class="nav-links">(.*?)</div>', client.get("/").data, re.DOTALL).group(1)
+    assert b'href="/reviews">Reviews</a>' in nav_links
+    assert "Approved public feedback" in client.get("/reviews").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("honeypot, expected", [("", 0), ("bot-filled", 1)])
+def test_contact_saves_message_and_spam_flag(app, client, honeypot, expected):
+    response = client.post("/contact", data={
+        "name": "A Student",
+        "email": "student@example.com",
+        "track": "teas7",
+        "subject": "Question",
+        "message": "Please help with my study plan.",
+        "website": honeypot,
+    })
+    assert response.status_code == 200
+    assert b"Message received" in response.data
+    with app.app_context():
+        message = get_db().execute(
+            "SELECT name,email,message,honeypot_triggered FROM support_messages ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    assert message["name"] == "A Student"
+    assert message["email"] == "student@example.com"
+    assert message["message"] == "Please help with my study plan."
+    assert message["honeypot_triggered"] == expected
+
+
+def test_three_js_is_loaded_only_on_home(client):
+    assert b"three@0.160.0" in client.get("/").data
+    for path in PUBLIC_PAGES[1:]:
+        assert b"three@0.160.0" not in client.get(path).data
+
+
+def test_branded_404_and_sitemap_robots(client):
+    missing = client.get("/not-a-real-page")
+    assert missing.status_code == 404
+    assert b"404" in missing.data
+    assert b"PrepForNursingExams" in missing.data
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert sitemap.mimetype == "application/xml"
+    root = ET.fromstring(sitemap.data)
+    assert root.tag.endswith("urlset")
+    assert len(root.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url")) >= 13
+
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    for prefix in ("/admin", "/examiner", "/student", "/api", "/webhooks", "/billing"):
+        assert f"Disallow: {prefix}" in robots
+
+
+def test_contact_rejects_missing_csrf_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("FLASK_ENV", "development")
+    from app import create_app
+
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "csrf-test-secret-key-at-least-32-characters",
+        "DATABASE": str(tmp_path / "csrf.db"),
+        "FLASK_ENV": "development",
+        "RATELIMIT_ENABLED": False,
+        "WTF_CSRF_ENABLED": True,
+    })
+    response = app.test_client().post("/contact", data={
+        "name": "Student",
+        "email": "student@example.com",
+        "message": "Test message",
+    })
+    assert response.status_code == 400
+    with app.app_context():
+        count = get_db().execute("SELECT COUNT(*) AS count FROM support_messages").fetchone()["count"]
+    assert count == 0
+
+
+def test_branded_forbidden_and_internal_error_pages(app, client):
+    from flask import abort
+
+    app.add_url_rule("/__test_forbidden", "test_forbidden", lambda: abort(403))
+    app.add_url_rule("/__test_internal_error", "test_internal_error", lambda: 1 / 0)
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    forbidden = client.get("/__test_forbidden")
+    assert forbidden.status_code == 403
+    assert b"403" in forbidden.data
+    assert b"PrepForNursingExams" in forbidden.data
+
+    failed = client.get("/__test_internal_error")
+    assert failed.status_code == 500
+    assert b"500" in failed.data
+    assert b"Traceback" not in failed.data

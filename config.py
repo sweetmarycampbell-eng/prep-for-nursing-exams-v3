@@ -1,0 +1,72 @@
+import os
+import secrets
+import sys
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+FLASK_ENV = os.environ.get("FLASK_ENV", os.environ.get("APP_ENV", "development")).lower()
+
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
+os.makedirs(DATA_DIR, exist_ok=True)
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+DATABASE_PATH = os.path.join(DATA_DIR, "prep_nursing.db")
+
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if FLASK_ENV == "production":
+    if not SECRET_KEY or len(SECRET_KEY) < 32:
+        raise RuntimeError("SECRET_KEY is required and must contain at least 32 characters in production")
+else:
+    if not SECRET_KEY:
+        SECRET_KEY = secrets.token_urlsafe(48)
+        print("WARNING: Using an ephemeral SECRET_KEY in development.", file=sys.stderr)
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = FLASK_ENV == "production"
+
+SITE_CONFIG = {
+    "brand_name": "PrepForNursingExams",
+    "support_email": "support@prepfornursingexams.com",
+    "canonical_base_url": os.environ.get("PUBLIC_BASE_URL", "https://www.prepfornursingexams.com"),
+    "legal_entity": "PrepForNursingExams",
+    "last_updated": "December 28, 2026",
+    "support_response_time": "We typically respond within 1–2 business days.",
+    "office_address": "",
+    "phone": "",
+    "testimonials": [],
+}
+
+TRACK_SUBJECT_PRESETS = {
+    "teas7": {
+        "Reading": (45, 55),
+        "Mathematics": (38, 57),
+        "Science": (50, 60),
+        "English & Language Usage": (37, 37),
+    },
+    "hesi_a2": {
+        "Math": (50, 50),
+        "Reading": (47, 60),
+        "Vocabulary": (50, 50),
+        "Grammar": (50, 50),
+        "Biology": (25, 25),
+        "Chemistry": (25, 25),
+        "Anatomy & Physiology": (25, 25),
+        "Physics": (25, 25),
+    },
+}
+
+PLAN_CATALOG = {
+    "days_30": {"name": "30 Days Access", "amount_minor": 5900, "access_days": 30},
+    "days_60": {"name": "60 Days Access", "amount_minor": 8900, "access_days": 60, "badge": "Most Popular"},
+    "days_90": {"name": "90 Days Access", "amount_minor": 13900, "access_days": 90, "badge": "Best Value"},
+}
+
+PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
+PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "")
+PAYSTACK_BASE_URL = os.environ.get("PAYSTACK_BASE_URL", "https://api.paystack.co").rstrip("/")
+try:
+    REFERRAL_BONUS_DAYS = int(os.environ.get("REFERRAL_BONUS_DAYS", "7"))
+except ValueError as exc:
+    raise RuntimeError("REFERRAL_BONUS_DAYS must be a whole number") from exc
+if REFERRAL_BONUS_DAYS < 0:
+    raise RuntimeError("REFERRAL_BONUS_DAYS cannot be negative")

@@ -1,0 +1,30 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Blueprint overview</p><h2>Full simulations</h2>
+    <p>See each exam's section order, question count, and available time before starting.</p>
+  </section>
+  {% for exam in exams %}
+  <section class="student-card">
+    <div class="student-inline"><span class="student-badge">{{ exam.exam_kind|replace('_',' ')|title }}</span>
+      {% if exam.unlocked %}<span class="student-badge">Available</span>{% else %}<span class="student-badge student-locked">Locked</span>{% endif %}
+    </div>
+    <h2>{{ exam.title }}</h2><p>{{ exam.question_count }} questions{% if exam.duration_minutes %} · {{ exam.duration_minutes }} minutes{% endif %}</p>
+    {% if sections.get(exam.id) %}
+    <div class="portal-table-wrap"><table class="portal-table student-table">
+      <thead><tr><th>Section</th><th>Questions</th><th>Time</th><th>Unscored</th></tr></thead>
+      <tbody>{% for section in sections[exam.id] %}
+        <tr><td>{{ section.title or section.subject or ('Section ' ~ section.section_order) }}</td>
+          <td>{{ section.question_count }}</td><td>{{ section.duration_minutes or '—' }}{% if section.duration_minutes %} min{% endif %}</td>
+          <td>{{ section.actual_unscored or section.unscored_count }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="student-empty">Section details will appear when the blueprint is ready.</p>{% endif %}
+    <div class="student-actions">
+      {% if exam.unlocked %}<a class="student-button student-button--primary" href="{{ url_for('student.exam_instructions', exam_id=exam.id) }}">Read instructions</a>
+      {% else %}<a class="student-button student-locked" href="{{ url_for('public.pricing', track=active_track) }}">Unlock this simulation</a>{% endif %}
+    </div>
+  </section>
+  {% else %}<p class="student-empty">No published simulations are available for this track yet.</p>{% endfor %}
+</div>
+{% endblock %}

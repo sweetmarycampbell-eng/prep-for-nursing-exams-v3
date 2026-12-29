@@ -1,0 +1,87 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="admin-dashboard">
+  <div class="admin-section-heading">
+    <div><p class="portal-kicker">{{ "Administration" if dashboard_role == 'admin' else "Content review" }}</p><h2>{{ "Platform overview" if dashboard_role == 'admin' else "Examiner overview" }}</h2></div>
+    <div class="admin-quick-actions">
+      <a class="button button--teas" href="{{ url_for('admin.question_new') }}">+ New Question</a>
+      <a class="button button--outline" href="{{ url_for('admin.questions_import') }}">Import CSV</a>
+      <a class="button button--outline" href="{{ url_for('admin.exam_new') }}">+ New Exam</a>
+      <a class="button button--outline" href="{{ url_for('admin.flags_list') }}">Review QA Flags</a>
+    </div>
+  </div>
+  <div class="admin-kpi-grid">
+    <article class="admin-kpi-card">
+      <p class="portal-kicker">Students by track</p>
+      <div class="admin-kpi-pair"><span>ATI TEAS 7</span><strong>{{ stats.students.teas7 }}</strong></div>
+      <div class="admin-kpi-pair"><span>HESI A2</span><strong>{{ stats.students.hesi_a2 }}</strong></div>
+    </article>
+    <article class="admin-kpi-card">
+      <p class="portal-kicker">Exams</p>
+      <div class="admin-kpi-pair"><span>Published</span><strong>{{ stats.exams.published }}</strong></div>
+      <div class="admin-kpi-pair"><span>Draft</span><strong>{{ stats.exams.draft }}</strong></div>
+    </article>
+    <article class="admin-kpi-card">
+      <p class="portal-kicker">Open QA flags</p>
+      <strong class="admin-kpi-value">{{ stats.flags_open }}</strong>
+      <a class="admin-kpi-link" href="{{ url_for('admin.flags_list', status='open') }}">Review flagged questions</a>
+    </article>
+    {% if dashboard_role == 'admin' %}
+      <article class="admin-kpi-card">
+        <p class="portal-kicker">Pending student reviews</p>
+        <strong class="admin-kpi-value">{{ stats.pending_reviews }}</strong>
+        <a class="admin-kpi-link" href="{{ url_for('admin.reviews_moderation', status='pending') }}">Moderate reviews</a>
+      </article>
+      <article class="admin-kpi-card">
+        <p class="portal-kicker">New support messages</p>
+        <strong class="admin-kpi-value">{{ stats.new_support }}</strong>
+        <span class="portal-muted">Honeypot spam excluded</span>
+      </article>
+    {% endif %}
+  </div>
+  <section class="portal-content-card admin-data-section">
+    <h2>Question bank by track and QA status</h2>
+    <div class="admin-track-tables">
+      {% for track,label in [('teas7','ATI TEAS 7'),('hesi_a2','HESI A2')] %}
+        <div>
+          <h3>{{ label }}</h3>
+          <dl class="admin-count-list">
+            {% for status in ['draft','published','flagged','archived'] %}
+              <div><dt>{{ status|capitalize }}</dt><dd>{{ stats.questions.get(track, {}).get(status, 0) }}</dd></div>
+            {% endfor %}
+          </dl>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="portal-content-card admin-data-section">
+    <h2>Exam publishing by track</h2>
+    <div class="admin-track-tables">
+      {% for track,label in [('teas7','ATI TEAS 7'),('hesi_a2','HESI A2')] %}
+        {% set counts = stats.exams.by_track.get(track, {}) %}
+        <div><h3>{{ label }}</h3><dl class="admin-count-list">
+          <div><dt>Published</dt><dd>{{ counts.get('published',0) }}</dd></div>
+          <div><dt>Draft</dt><dd>{{ counts.get('draft',0) }}</dd></div>
+        </dl></div>
+      {% endfor %}
+    </div>
+  </section>
+  {% if dashboard_role == 'admin' %}
+    <section class="portal-content-card admin-data-section">
+      <h2>Recorded payments</h2>
+      {% if stats.payments %}
+        <dl class="admin-count-list admin-payment-list">
+          {% for payment in stats.payments %}
+            <div><dt>{{ payment.currency }} total ({{ payment.count }} successful)</dt>
+              <dd>{% if payment.currency == 'USD' %}${% else %}{{ payment.currency }} {% endif %}{{ '%.2f'|format(payment.amount_minor / 100) }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+        <p class="portal-muted">Totals include recorded successful payments only.</p>
+      {% else %}
+        <p class="admin-empty-note">No successful payments recorded yet. Recorded total: $0.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

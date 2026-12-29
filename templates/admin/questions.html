@@ -1,0 +1,57 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading">
+    <div><h2>Central question bank</h2><p>{{ total }} matching question(s); list is paginated.</p></div>
+    <div class="admin-quick-actions"><a class="button button--teas" href="{{ url_for('admin.question_new') }}">+ New Question</a><a class="button button--outline" href="{{ url_for('admin.questions_import') }}">Import CSV</a><a class="button button--outline" href="{{ url_for('admin.questions_export',track=filters.track,subject=filters.subject,subtopic=filters.subtopic,question_type=filters.question_type,difficulty=filters.difficulty,qa_status=filters.qa_status,q=filters.q) }}">Export filtered CSV</a></div>
+  </div>
+  <form class="admin-filter-form" method="get">
+    <label>Track<select class="text-input" name="track"><option value="">All</option><option value="teas7" {% if filters.track == 'teas7' %}selected{% endif %}>ATI TEAS 7</option><option value="hesi_a2" {% if filters.track == 'hesi_a2' %}selected{% endif %}>HESI A2</option></select></label>
+    <label>Subject<select class="text-input" name="subject"><option value="">All</option>{% for track,subjects in subjects_by_track.items() %}{% for subject in subjects %}<option value="{{ subject }}" {% if filters.subject == subject %}selected{% endif %}>{{ subject }}</option>{% endfor %}{% endfor %}</select></label>
+    <label>Subtopic<input class="text-input" name="subtopic" value="{{ filters.subtopic }}"></label>
+    <label>Question type<select class="text-input" name="question_type"><option value="">All</option>{% for item in question_types %}<option value="{{ item }}" {% if filters.question_type == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Difficulty<select class="text-input" name="difficulty"><option value="">All</option>{% for item in difficulties %}<option value="{{ item }}" {% if filters.difficulty == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>QA status<select class="text-input" name="qa_status"><option value="">All</option>{% for item in statuses %}<option value="{{ item }}" {% if filters.qa_status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label class="admin-filter-search">Keyword<input class="text-input" name="q" value="{{ filters.q }}" placeholder="Stem or rationale"></label>
+    <button class="button button--small" type="submit">Filter</button>
+  </form>
+  <form id="question-bulk-form" method="post" action="{{ url_for('admin.questions_bulk') }}" class="admin-bulk-toolbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Difficulty<select class="text-input" name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+    <label>Subtopic<input class="text-input" name="subtopic" maxlength="120"></label>
+    <label>Status<select class="text-input" name="qa_status">{% for item in statuses %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select></label>
+    <label>Exam<select class="text-input" name="exam_id"><option value="">Choose exam</option>{% for exam in exams %}<option value="{{ exam.id }}">{{ exam.title }}</option>{% endfor %}</select></label>
+    <label>Section ID <input class="text-input" type="number" name="section_id" min="1"></label>
+    <div class="admin-quick-actions">
+      <button class="button button--small" name="action" value="publish">Bulk Publish</button>
+      <button class="button button--small button--outline" name="action" value="draft">Bulk Draft</button>
+      <button class="button button--small button--outline" name="action" value="edit">Bulk Edit</button>
+      <button class="button button--small button--outline" name="action" value="attach">Bulk Attach to Exam</button>
+      <button class="button button--small button--outline" name="action" value="delete" data-confirm="Linked questions will be preserved. Delete only unlinked questions?">Bulk Delete</button>
+    </div>
+  </form>
+  <div class="portal-table-wrap"><table class="portal-table">
+    <thead><tr><th><label class="admin-select-target"><input type="checkbox" data-select-all aria-label="Select all visible questions"></label></th><th>ID / Stem</th><th>Track / subject</th><th>Type</th><th>Difficulty</th><th>QA status</th><th>Links</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for question in questions %}
+      <tr>
+        <td><label class="admin-select-target"><input type="checkbox" name="question_ids" value="{{ question.id }}" form="question-bulk-form" data-row-select aria-label="Select question {{ question.id }}"></label></td>
+        <td><a href="{{ url_for('admin.question_edit',question_id=question.id) }}">#{{ question.id }} · {{ question.stem_html|striptags|truncate(90) }}</a><small>{{ question.subtopic or 'No subtopic' }}</small></td>
+        <td>{{ 'TEAS 7' if question.track == 'teas7' else 'HESI A2' }}<small>{{ question.subject }}</small></td>
+        <td>{{ question.question_type }}</td><td>{{ question.difficulty }}</td>
+        <td><div class="admin-status-pills">{% for item in statuses %}<form method="post" action="{{ url_for('admin.question_status',question_id=question.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="portal-pill {{ 'is-current' if question.qa_status == item else '' }}" name="qa_status" value="{{ item }}" aria-pressed="{{ 'true' if question.qa_status == item else 'false' }}">{{ item }}</button></form>{% endfor %}</div></td>
+        <td>{{ question.exam_link_count }} exam · {{ question.answer_count }} answer(s)</td>
+        <td><div class="admin-inline-actions"><a href="{{ url_for('admin.question_edit',question_id=question.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('admin.question_duplicate',question_id=question.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="admin-text-button" type="submit">Duplicate</button></form>
+        </div></td>
+      </tr>
+    {% else %}<tr><td colspan="8">No questions match these filters.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <nav class="admin-pagination" aria-label="Question bank pages">
+    <span>Page {{ page }} of {{ (total + page_size - 1) // page_size }}</span>
+    {% if page > 1 %}<a class="button button--small button--outline" href="{{ url_for('admin.questions_list',track=filters.track,subject=filters.subject,subtopic=filters.subtopic,question_type=filters.question_type,difficulty=filters.difficulty,qa_status=filters.qa_status,q=filters.q,page=page-1) }}">Previous</a>{% endif %}
+    {% if page * page_size < total %}<a class="button button--small button--outline" href="{{ url_for('admin.questions_list',track=filters.track,subject=filters.subject,subtopic=filters.subtopic,question_type=filters.question_type,difficulty=filters.difficulty,qa_status=filters.qa_status,q=filters.q,page=page+1) }}">Next</a>{% endif %}
+  </nav>
+</section>
+{% endblock %}

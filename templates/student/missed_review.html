@@ -1,0 +1,86 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero">
+    <p class="portal-kicker">Daily spaced repetition</p>
+    <h2>Missed-question review</h2>
+    {% if question %}
+      <p class="student-inline">
+        <span class="student-badge">{{ question.subject }}</span>
+        <span class="student-badge">{% if question.is_mastered %}Mastered{% else %}Box {{ question.leitner_box }}{% endif %}</span>
+        {% if question.subtopic %}<span class="student-badge">{{ question.subtopic }}</span>{% endif %}
+      </p>
+    {% endif %}
+  </section>
+
+  {% if review_result and review_result.error %}
+    <p class="portal-alert portal-alert--warning" role="alert">{{ review_result.error }}</p>
+  {% elif review_result %}
+    <section class="student-card" role="status">
+      <h2>{% if review_result.correct %}Correct — now in Box {{ review_result.new_box }}{% else %}Not quite — returned to Box 1{% endif %}</h2>
+      {% if review_result.mastered %}<p>This question is mastered and has left your due queue.</p>{% endif %}
+      {% if review_result.rationale_concept %}<p><strong>Concept:</strong> {{ review_result.rationale_concept|render_text }}</p>{% endif %}
+      {% if review_result.rationale_steps %}<p><strong>Rationale:</strong> {{ review_result.rationale_steps|render_text }}</p>{% endif %}
+      {% if review_result.mnemonic %}<p><strong>Memory cue:</strong> {{ review_result.mnemonic|render_text }}</p>{% endif %}
+      <p class="student-badge">{% if review_result.mastered %}Mastered{% else %}Box {{ review_result.new_box }}{% endif %}</p>
+      <a class="student-button student-button--primary" href="{{ url_for('student.missed_review',subject=subject) }}">Continue daily review</a>
+    </section>
+  {% elif not question %}
+    <section class="student-card">
+      <h2>You're caught up</h2>
+      <p>No missed questions are due right now. Come back when your next review is scheduled.</p>
+      <a class="student-button" href="{{ url_for('student.missed',subject=subject) }}">Back to missed questions</a>
+    </section>
+  {% endif %}
+
+  {% if question and (not review_result or review_result.error) %}
+  <article class="student-card">
+    <form method="post" action="{{ url_for('student.missed_review',subject=subject) }}" data-leitner-review-form data-question-type="{{ question.question_type }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="queue_id" value="{{ question.queue_id }}">
+      <input type="hidden" name="answer_json" value="">
+      <div class="exam-stem">{{ question.stem_html|safe }}</div>
+      {% if question.question_type in ('mcq','sata') %}
+        <fieldset class="exam-options">
+          <legend>{% if question.question_type == 'sata' %}Select all that apply{% else %}Choose one answer{% endif %}</legend>
+          {% for option in question.options %}
+            <label class="exam-option">
+              <input type="{{ 'checkbox' if question.question_type == 'sata' else 'radio' }}" name="answer" value="{{ option.option_key }}">
+              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}</span>
+            </label>
+          {% endfor %}
+        </fieldset>
+      {% elif question.question_type == 'fill_blank' %}
+        <label class="student-form">Your answer<input name="answer" maxlength="500" autocomplete="off"></label>
+      {% elif question.question_type == 'ordered' %}
+        <p>Arrange the items in the correct order. Use the buttons to move each item.</p>
+        <ol class="leitner-order-list" data-order-list>
+          {% for option in question.options %}
+            <li data-order-key="{{ option.option_key }}">
+              <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}</span>
+              <span class="student-actions">
+                <button class="student-button" type="button" data-order-up aria-label="Move {{ option.option_key }} up">Up</button>
+                <button class="student-button" type="button" data-order-down aria-label="Move {{ option.option_key }} down">Down</button>
+              </span>
+            </li>
+          {% endfor %}
+        </ol>
+      {% elif question.question_type == 'hotspot' %}
+        {% if question.image_url %}
+          <div class="leitner-hotspot" data-hotspot-stage>
+            <img src="{{ question.image_url }}" alt="Question diagram">
+            <span class="leitner-hotspot-pin" data-hotspot-pin hidden aria-hidden="true"></span>
+          </div>
+          <p>Click the diagram to place your answer pin.</p>
+        {% else %}
+          <p class="portal-alert portal-alert--warning">The diagram for this item is unavailable.</p>
+        {% endif %}
+      {% endif %}
+      <button class="student-button student-button--primary" type="submit">Check answer</button>
+    </form>
+  </article>
+  {% endif %}
+  <a class="student-card-link" href="{{ url_for('student.missed',subject=subject) }}">Return to missed questions</a>
+</div>
+<script src="{{ url_for('static', filename='js/leitner_review.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ meta_description }}">
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ meta_description }}">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:image" content="{{ og_image_url }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ meta_description }}">
+  <meta name="twitter:image" content="{{ og_image_url }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32x32.png', v='2') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png', v='2') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script type="application/ld+json">{{ (jsonld if jsonld is defined else {})|tojson }}</script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="{{ url_for('public.home') }}" aria-label="PrepForNursingExams home">
+        <img class="brand-logo brand-logo--light" src="{{ url_for('static', filename='img/logo-mark.png') }}" width="32" height="32" alt="" aria-hidden="true">
+        <img class="brand-logo brand-logo--dark" src="{{ url_for('static', filename='img/logo-mark-dark.png') }}" width="32" height="32" alt="" aria-hidden="true">
+        <span>PrepForNursingExams</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-menu">
+        <span class="sr-only">Open navigation menu</span><span class="menu-icon" aria-hidden="true"></span>
+      </button>
+      <div class="nav-drawer" id="primary-menu">
+        <div class="nav-links">
+          <a href="{{ url_for('public.teas7') }}">TEAS 7</a>
+          <a href="{{ url_for('public.hesi_a2') }}">HESI A2</a>
+          <a href="{{ url_for('public.free_practice') }}">Free Practice</a>
+          <a href="{{ url_for('public.pricing') }}">Pricing</a>
+          <a href="{{ url_for('public.faq') }}">FAQ</a>
+          {% if approved_review_count > 0 %}<a href="{{ url_for('public.reviews') }}">Reviews</a>{% endif %}
+        </div>
+        <div class="nav-actions">
+          <a class="nav-login" href="/login">Log In</a>
+          <a class="button button--small" href="/register?track=teas7">Get Started</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand--footer" href="{{ url_for('public.home') }}">
+          <img class="brand-logo brand-logo--light" src="{{ url_for('static', filename='img/logo-mark.png') }}" width="32" height="32" alt="" aria-hidden="true">
+          <img class="brand-logo brand-logo--dark" src="{{ url_for('static', filename='img/logo-mark-dark.png') }}" width="32" height="32" alt="" aria-hidden="true">
+          <span>PrepForNursingExams</span>
+        </a>
+        <p>Clear practice for a focused path to nursing school.</p>
+        <p class="trademark-note">ATI® and TEAS® are marks of their respective owners. Elsevier® and HESI® are marks of their respective owners. PrepForNursingExams is independent and unaffiliated.</p>
+      </div>
+      <div>
+        <h2 class="footer-heading">Exam Tracks</h2>
+        <ul class="footer-links">
+          <li><a href="{{ url_for('public.teas7') }}">ATI TEAS 7</a></li>
+          <li><a href="{{ url_for('public.hesi_a2') }}">HESI A2</a></li>
+          <li><a href="{{ url_for('public.free_practice') }}">Free Practice</a></li>
+          <li><a href="{{ url_for('public.pricing') }}">Pricing</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-heading">Resources & Company</h2>
+        <ul class="footer-links">
+          <li><a href="{{ url_for('public.reviews') }}">Reviews</a></li>
+          <li><a href="{{ url_for('public.faq') }}">FAQ</a></li>
+          <li><a href="{{ url_for('public.about') }}">About</a></li>
+          <li><a href="{{ url_for('public.contact') }}">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-heading">Legal</h2>
+        <ul class="footer-links">
+          <li><a href="/terms">Terms of Service</a></li>
+          <li><a href="/privacy">Privacy Policy</a></li>
+          <li><a href="/refund-policy">Refund Policy</a></li>
+          <li><a href="/copyright">Copyright &amp; DMCA</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© {{ last_updated[-4:] }} {{ site.brand_name }}</span>
+      <a href="mailto:{{ site.support_email }}">{{ site.support_email }}</a>
+    </div>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block page_scripts %}{% endblock %}
+</body>
+</html>

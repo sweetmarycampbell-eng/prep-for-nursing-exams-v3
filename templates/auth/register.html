@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section container">
+  <div class="auth-shell">
+    <aside class="card auth-aside">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-mark"></span>Free account</p>
+        <h1>Create a focused study space.</h1>
+        <p>Save your practice scores, see weak subtopics, and keep your preparation organized in one place.</p>
+      </div>
+      <p>Choose your exam track now. You can explore the other track at any time.</p>
+    </aside>
+    <div class="card auth-form-card">
+      <h2>Create your account</h2>
+      <p>Start with a free account. No payment details required.</p>
+      {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+      <form class="auth-form" method="post" action="{{ url_for('auth.register') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="ref" value="{{ ref_code }}">
+        <fieldset class="auth-track-picker">
+          <legend class="search-label">Choose an exam track</legend>
+          <div class="auth-track-option auth-track-option--teas">
+            <input id="track-teas7" type="radio" name="track" value="teas7" {% if track != 'hesi_a2' %}checked{% endif %}>
+            <label for="track-teas7">ATI TEAS 7<span>Teal track</span></label>
+          </div>
+          <div class="auth-track-option auth-track-option--hesi">
+            <input id="track-hesi" type="radio" name="track" value="hesi_a2" {% if track == 'hesi_a2' %}checked{% endif %}>
+            <label for="track-hesi">HESI A2<span>Sapphire track</span></label>
+          </div>
+        </fieldset>
+        <label for="full-name">Name <span class="optional">(optional)</span>
+          <input class="text-input" id="full-name" name="full_name" autocomplete="name" maxlength="100">
+        </label>
+        <label for="register-email">Email
+          <input class="text-input" id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label for="register-password">Password
+          <input class="text-input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <label for="register-confirm">Confirm password
+          <input class="text-input" id="register-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required>
+        </label>
+        <button class="button button--teas" type="submit">Create free account</button>
+      </form>
+      <div class="auth-form-links"><a href="{{ url_for('auth.login', track=track) }}">Already have an account? Log in</a></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

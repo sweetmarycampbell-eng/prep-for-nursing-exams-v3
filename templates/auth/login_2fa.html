@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section container auth-stub">
+  <div class="card auth-card">
+    <p class="eyebrow">Two-step verification</p>
+    <h1>Verify it’s you</h1>
+    <p>Enter the six-digit code from your authenticator app, or use one unused recovery code.</p>
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <form class="auth-form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="login-code">Authenticator or recovery code
+        <input class="text-input" id="login-code" name="code" autocomplete="one-time-code" inputmode="numeric" required autofocus>
+      </label>
+      <button class="button" type="submit">Verify and continue</button>
+    </form>
+    <div class="auth-form-links"><a href="{{ url_for('auth.login') }}">Return to log in</a></div>
+  </div>
+</section>
+{% endblock %}

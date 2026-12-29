@@ -1,0 +1,9 @@
+{% extends "portal.html" %}{% block portal_content %}
+<section class="portal-content-card"><h2>{{ 'Edit flashcard' if flashcard else 'Create flashcard' }}</h2>{% if error %}<p class="portal-alert portal-alert--error">{{ error }}</p>{% endif %}
+<form class="portal-form admin-form-grid" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Track<select class="text-input" name="track"><option value="teas7" {% if values.track=='teas7' %}selected{% endif %}>ATI TEAS 7</option><option value="hesi_a2" {% if values.track=='hesi_a2' %}selected{% endif %}>HESI A2</option></select></label><label>Subject<input class="text-input" name="subject" value="{{ values.subject or '' }}"></label>
+<label>Subtopic<input class="text-input" name="subtopic" value="{{ values.subtopic or '' }}"></label><label>Mnemonic<input class="text-input" name="mnemonic" value="{{ values.mnemonic or '' }}"></label>
+<label class="admin-form-wide">Front side<textarea class="text-input admin-textarea" name="front_html" rows="4" data-auto-grow required>{{ values.front_html }}</textarea></label><label class="admin-form-wide">Back side<textarea class="text-input admin-textarea" name="back_html" rows="6" data-auto-grow required>{{ values.back_html }}</textarea></label>
+<label class="admin-check admin-form-wide"><input type="checkbox" name="is_published" value="1" {% if values.is_published %}checked{% endif %}> Published</label>
+<div class="admin-form-actions admin-form-wide"><button class="button button--teas">Save flashcard</button><a class="button button--outline" href="{{ url_for('admin.resources_list') }}">Cancel</a></div></form></section>
+{% endblock %}

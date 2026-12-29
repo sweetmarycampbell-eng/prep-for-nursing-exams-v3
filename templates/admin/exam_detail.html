@@ -1,0 +1,91 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading">
+    <div><p class="portal-kicker">{{ exam.track }} · {{ exam.exam_kind.replace('_',' ')|title }}</p><h2>{{ exam.title }}</h2><p>{{ exam.subject or 'All Subjects' }} · {{ 'Published' if exam.is_published else 'Draft' }}</p></div>
+    <div class="admin-quick-actions">
+      <a class="button button--outline" href="{{ url_for('admin.exam_edit',exam_id=exam.id) }}">Edit exam details</a>
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--outline" name="action" value="clone" type="submit">Duplicate / Clone exam</button></form>
+      <form method="post" data-confirm="This will permanently delete the exam and its blueprint. Continue?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--outline" name="action" value="delete_exam" type="submit" {% if attempt_count %}disabled{% endif %}>Delete exam</button>
+      </form>
+    </div>
+  </div>
+  <p class="portal-alert portal-alert--warning" role="status">Recorded attempts: {{ attempt_count }}. Exams with attempts cannot be deleted to preserve student history.</p>
+  <div class="admin-power-actions">
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--teas" name="action" value="publish_all" type="submit">Publish all attached</button></form>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--outline" name="action" value="assign_unassigned" type="submit">Assign all unassigned</button></form>
+  </div>
+</section>
+<section class="portal-content-card admin-data-section">
+  <div class="admin-section-heading"><div><h2>Blueprint sections</h2><p>Sections control subject ordering, timing, and unscored items.</p></div></div>
+  <div class="admin-power-actions">
+    {% if exam.track == 'teas7' %}
+      <form method="post" data-confirm="Replace all current sections? Existing question links will be unassigned."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="teas7"><button class="button button--outline" name="action" value="load_blueprint">Load TEAS 7 4-Section Blueprint</button></form>
+    {% else %}
+      <form method="post" data-confirm="Replace all current sections? Existing question links will be unassigned."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="hesi_a2"><button class="button button--outline" name="action" value="load_blueprint">Load HESI A2 8-Subject Blueprint</button></form>
+    {% endif %}
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="single">
+      <label>Single subject<select class="text-input" name="subject">{% for subject in subjects %}<option value="{{ subject }}">{{ subject }}</option>{% endfor %}</select></label>
+      <button class="button button--outline" name="action" value="load_blueprint">Load Single-Subject Section</button>
+    </form>
+  </div>
+  <div class="admin-section-list">
+  {% for section in sections %}
+    <article class="admin-section-editor">
+      <form class="admin-section-move" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section_id" value="{{ section.id }}">
+        <input type="hidden" name="action" value="move_section"><button name="direction" value="up" aria-label="Move {{ section.title }} up">↑</button><button name="direction" value="down" aria-label="Move {{ section.title }} down">↓</button>
+      </form>
+      <form class="admin-section-fields" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="save_section"><input type="hidden" name="section_id" value="{{ section.id }}">
+        <label>Title<input class="text-input" name="title" value="{{ section.title or '' }}" required></label>
+        <label>Subject<select class="text-input" name="subject">{% for subject in subjects %}<option value="{{ subject }}" {% if section.subject == subject %}selected{% endif %}>{{ subject }}</option>{% endfor %}</select></label>
+        <label>Minutes<input class="text-input" type="number" name="duration_minutes" min="1" max="600" value="{{ section.duration_minutes or '' }}"></label>
+        <label>Unscored count<input class="text-input" type="number" name="unscored_count" min="0" max="500" value="{{ section.unscored_count }}"></label>
+        <label class="admin-form-wide">Instructions<textarea class="text-input" name="instructions" rows="2" data-auto-grow>{{ section.instructions or '' }}</textarea></label>
+        <div class="admin-form-actions admin-form-wide"><button class="button button--small" type="submit">Save section</button><span class="portal-pill">{{ section.question_count }} attached</span></div>
+      </form>
+      <form method="post" data-confirm="Delete this section? Attached questions will remain in the exam without a section.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section_id" value="{{ section.id }}"><button class="button button--outline button--small" name="action" value="delete_section">Delete section</button>
+      </form>
+    </article>
+  {% else %}<p class="admin-empty-note">No sections are configured yet.</p>{% endfor %}
+  </div>
+  <form class="portal-form admin-form-grid admin-add-section" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_section">
+    <h3 class="admin-form-wide">Add section</h3>
+    <label>Subject<select class="text-input" name="subject">{% for subject in subjects %}<option value="{{ subject }}">{{ subject }}</option>{% endfor %}</select></label>
+    <label>Title<input class="text-input" name="title"></label>
+    <label>Duration (minutes)<input class="text-input" name="duration_minutes" type="number" min="1" max="600"></label>
+    <label>Unscored count<input class="text-input" name="unscored_count" type="number" min="0" max="500" value="0"></label>
+    <button class="button button--small admin-form-wide" type="submit">Add section</button>
+  </form>
+</section>
+<section class="portal-content-card admin-data-section">
+  <div class="admin-section-heading"><div><h2>Attached questions</h2><p>Question assignments are ordered within each section.</p></div></div>
+  <div class="portal-table-wrap"><table class="portal-table">
+    <thead><tr><th>Order</th><th>Question</th><th>Section</th><th>Type / status</th><th>Controls</th></tr></thead>
+    <tbody>{% for item in attached %}
+      <tr><td>{{ item.question_order }}</td><td><a href="{{ url_for('admin.question_edit',question_id=item.id) }}">#{{ item.id }} · {{ item.stem_html|striptags|truncate(90) }}</a></td>
+        <td>{{ item.section_title or 'Unassigned' }}</td><td>{{ item.question_type }} · {{ item.qa_status }}</td>
+        <td class="admin-inline-actions">
+          <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="exam_question_id" value="{{ item.exam_question_id }}"><input type="hidden" name="action" value="move_question"><button name="direction" value="up" type="submit" class="admin-icon-button" aria-label="Move question up">↑</button><button name="direction" value="down" type="submit" class="admin-icon-button" aria-label="Move question down">↓</button></form>
+          <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="exam_question_id" value="{{ item.exam_question_id }}"><button name="action" value="remove_question" type="submit" class="button button--small button--outline">Remove</button></form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="5">No questions are attached.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <form class="admin-filter-form" method="get">
+    <label>Search question bank<input class="text-input" name="q" value="{{ search_term }}" placeholder="Stem or subtopic"></label>
+    <button class="button button--small" type="submit">Search</button>
+  </form>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Question</th><th>Subject</th><th>Type</th><th>Status</th><th>Attach</th></tr></thead><tbody>
+    {% for item in bank if item.id not in exam_question_ids %}
+      <tr><td>#{{ item.id }} · {{ item.stem_html|striptags|truncate(85) }}</td><td>{{ item.subject }}</td><td>{{ item.question_type }}</td><td>{{ item.qa_status }}</td>
+        <td><form method="post" class="admin-inline-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="question_id" value="{{ item.id }}"><input type="hidden" name="action" value="attach_question">
+          <select class="text-input" name="section_id"><option value="">Unassigned</option>{% for section in sections if section.subject == item.subject %}<option value="{{ section.id }}">{{ section.title }}</option>{% endfor %}</select><button class="button button--small" type="submit">Attach</button></form></td></tr>
+    {% else %}<tr><td colspan="5">No unassigned matching questions found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

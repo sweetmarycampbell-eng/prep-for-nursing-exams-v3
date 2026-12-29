@@ -1,0 +1,41 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">{{ exam.exam_kind|replace('_',' ')|title }} · {{ 'TEAS 7' if active_track == 'teas7' else 'HESI A2' }}</p>
+    <h2>{{ exam.title }}</h2><p>{{ exam.description or 'Review your exam blueprint, choose a study mode, and begin when you are ready.' }}</p>
+  </section>
+  <section class="student-kpis" aria-label="Exam blueprint">
+    <div class="student-kpi"><strong>{{ totals.total }}</strong><span>Total questions</span></div>
+    <div class="student-kpi"><strong>{{ totals.scored }}</strong><span>Scored questions</span></div>
+    <div class="student-kpi"><strong>{{ totals.unscored }}</strong><span>Unscored pretest</span></div>
+    <div class="student-kpi"><strong>{{ '%.0f'|format(exam.pass_score_pct) }}%</strong><span>Pass score target</span></div>
+  </section>
+  <section class="student-card">
+    <h2>Blueprint and timing</h2>
+    <p>Overall time: {{ exam.duration_minutes or 'Not specified' }}{% if exam.duration_minutes %} minutes{% endif %} · Negative marking: {{ '%.2f'|format(exam.negative_marking_ratio) }} · Section navigation: {{ 'locked after each section' if not exam.allow_section_backtrack else 'backtracking allowed' }}</p>
+    {% if sections %}
+    <div class="portal-table-wrap"><table class="portal-table student-table">
+      <thead><tr><th>Section</th><th>Questions</th><th>Scored</th><th>Unscored</th><th>Time</th></tr></thead>
+      <tbody>{% for section in sections %}
+        <tr><td>{{ section.title or section.subject or ('Section ' ~ section.section_order) }}</td>
+          <td>{{ section.question_count }}</td><td>{{ section.question_count - section.actual_unscored }}</td>
+          <td>{{ section.actual_unscored or section.unscored_count }}</td>
+          <td>{{ section.duration_minutes or '—' }}{% if section.duration_minutes %} min{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>No section breakdown is configured; questions will be presented in exam order.</p>{% endif %}
+    {% if exam.fullscreen_proctoring %}<p class="portal-alert portal-alert--warning">This simulation may request fullscreen. Exiting fullscreen and switching tabs are recorded as session telemetry.</p>{% endif %}
+  </section>
+  <section class="student-card">
+    <h2>Choose your mode</h2>
+    <form class="student-form" method="post" action="{{ url_for('student.start_exam', exam_id=exam.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="mode-choice"><input type="radio" name="mode" value="tutor"><span><strong>Tutor Mode</strong><br><span class="portal-muted">Relaxed pace, check an answer at any time, and see rationale immediately.</span></span></label>
+      <label class="mode-choice"><input type="radio" name="mode" value="timed" checked><span><strong>Timed Quiz Mode</strong><br><span class="portal-muted">Server-timed quiz; rationales appear after you submit.</span></span></label>
+      <label class="mode-choice"><input type="radio" name="mode" value="simulation"><span><strong>Full Simulation Mode</strong><br><span class="portal-muted">Strict section timer{% if not exam.allow_section_backtrack %} with locked sections{% endif %}; optional fullscreen prompt.</span></span></label>
+      <label><input type="checkbox" name="acknowledged" value="1" required> I have reviewed the blueprint and understand that timed answers are saved as I work.</label>
+      <button class="student-button student-button--primary" type="submit">Start exam</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

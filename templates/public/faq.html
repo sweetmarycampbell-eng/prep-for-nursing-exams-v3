@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-hero page-hero--compact container"><div class="page-hero-copy"><p class="eyebrow">Help & guidance</p><h1>Answers for your next step.</h1><p class="hero-lede">Search the common questions or filter by topic.</p></div></section>
+<section class="section container faq-browser">
+  <label class="search-label" for="faq-search">Search FAQs</label>
+  <input class="text-input faq-search" type="search" id="faq-search" placeholder="Try “access”, “subjects”, or “mobile”" autocomplete="off">
+  <div class="filter-tabs faq-category-tabs" role="group" aria-label="Filter FAQs by category">
+    <button type="button" class="filter-tab is-selected" data-faq-category="all" aria-pressed="true">All topics</button>
+    {% for category in faq_categories.keys() %}<button type="button" class="filter-tab" data-faq-category="{{ category|lower|replace(' ', '-') }}" aria-pressed="false">{{ category }}</button>{% endfor %}
+  </div>
+  <p class="faq-no-results" hidden>No questions match that search. Try another word or choose All topics.</p>
+  {% for category, items in faq_categories.items() %}
+  <section class="faq-category" data-faq-category="{{ category|lower|replace(' ', '-') }}">
+    <h2>{{ category }}</h2>
+    <div class="faq-list">{% for item in items %}<details class="faq-item" data-search="{{ (item.question ~ ' ' ~ item.answer ~ ' ' ~ category)|lower }}"><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details>{% endfor %}</div>
+  </section>
+  {% endfor %}
+  <div class="support-callout card"><div><h2>Need a hand?</h2><p>We typically respond within 1–2 business days.</p></div><a class="button button--outline" href="{{ url_for('public.contact') }}">Contact support</a></div>
+</section>
+{% endblock %}

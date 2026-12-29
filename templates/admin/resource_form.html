@@ -1,0 +1,9 @@
+{% extends "portal.html" %}{% block portal_content %}
+<section class="portal-content-card"><h2>{{ 'Edit study resource' if resource else 'Create study resource' }}</h2>{% if error %}<p class="portal-alert portal-alert--error">{{ error }}</p>{% endif %}
+<form class="portal-form admin-form-grid" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Track<select class="text-input" name="track"><option value="teas7" {% if values.track=='teas7' %}selected{% endif %}>ATI TEAS 7</option><option value="hesi_a2" {% if values.track=='hesi_a2' %}selected{% endif %}>HESI A2</option></select></label><label>Subject<input class="text-input" name="subject" value="{{ values.subject or '' }}"></label>
+<label>Title<input class="text-input" name="title" value="{{ values.title }}" required maxlength="180"></label><label>Resource type<input class="text-input" name="resource_type" value="{{ values.resource_type or '' }}" maxlength="40"></label>
+<label class="admin-form-wide">File path or URL<input class="text-input" name="file_path" value="{{ values.file_path or '' }}"></label>
+<label class="admin-check"><input type="checkbox" name="is_free" value="1" {% if values.is_free %}checked{% endif %}> Free</label><label class="admin-check"><input type="checkbox" name="is_published" value="1" {% if values.is_published %}checked{% endif %}> Published</label>
+<div class="admin-form-actions admin-form-wide"><button class="button button--teas">Save resource</button><a class="button button--outline" href="{{ url_for('admin.resources_list') }}">Cancel</a></div></form></section>
+{% endblock %}

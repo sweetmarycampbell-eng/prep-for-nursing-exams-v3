@@ -1,0 +1,86 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero">
+    <p class="portal-kicker">{{ exam_attempt.exam_title }} · {{ exam_attempt.status|title }}</p>
+    <h2>{% if exam_attempt.status == 'expired' %}Time expired — here is your result{% else %}Your results{% endif %}</h2>
+    <p>{{ exam_attempt.correct_count }} correct of {{ exam_attempt.scored_questions }} scored questions · {{ exam_attempt.unanswered_count }} unanswered</p>
+    <div class="student-kpis">
+      <div class="student-kpi"><strong>{{ '%.1f'|format(exam_attempt.score_pct or 0) }}%</strong><span>Score</span></div>
+      <div class="student-kpi"><strong>{{ '%.1f'|format(exam_attempt.raw_score) }} / {{ '%.1f'|format(exam_attempt.max_score) }}</strong><span>Points</span></div>
+      <div class="student-kpi"><strong>{{ exam_attempt.correct_count }}</strong><span>Correct</span></div>
+      <div class="student-kpi"><strong>{{ exam_attempt.wrong_count }}</strong><span>Incorrect</span></div>
+    </div>
+    {% if percentile is not none %}
+    <p class="student-percentile"><strong>{{ percentile }}th percentile</strong> · Platform practice percentile (not an official ATI/Elsevier percentile), based on {{ percentile_population }} submitted attempts.</p>
+    {% else %}<p class="student-percentile">Not enough platform attempts yet to calculate a practice percentile.</p>{% endif %}
+    <div class="student-actions"><a class="student-button" href="{{ url_for('student.history') }}">Back to history</a><a class="student-button" href="{{ url_for('student.practice') }}">Continue studying</a><a class="student-button student-button--primary" href="{{ url_for('student.attempt_report',attempt_id=exam_attempt.id) }}">Printable score report</a></div>
+  </section>
+
+  {% if review_eligible %}
+  <section class="student-card">
+    <p class="portal-kicker">Optional and honest feedback</p><h2>Share a pass story or study review</h2>
+    <p>Your review is sent to the moderation team and will not appear publicly unless approved. You may leave the optional score blank.</p>
+    {% if review_error %}<p class="student-error" role="alert">{{ review_error }}</p>{% endif %}
+    <form class="student-form" method="post" action="{{ url_for('student.submit_review') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="attempt_id" value="{{ exam_attempt.id }}">
+      <label for="review-display-name">Display name<input id="review-display-name" name="display_name" maxlength="80" required></label>
+      <label for="review-rating">Rating<select id="review-rating" name="rating" required>
+        <option value="">Choose a rating</option>{% for rating in range(1,6) %}<option value="{{ rating }}">{{ rating }} / 5</option>{% endfor %}
+      </select></label>
+      <label for="review-score">Optional score (%)<input id="review-score" name="score_achieved" type="number" min="0" max="100" step="0.1"></label>
+      <label for="review-quote">Your experience<textarea id="review-quote" name="quote" maxlength="1200" placeholder="What helped you prepare?"></textarea></label>
+      <button class="student-button student-button--primary" type="submit">Submit for moderation</button>
+    </form>
+  </section>
+  {% elif already_reviewed %}
+  <p class="portal-alert">Thank you. You have already submitted a review for this track.</p>
+  {% endif %}
+
+  <section class="student-card">
+    <p class="portal-kicker">Review each response</p><h2>Question-by-question review</h2>
+    {% for question in questions %}
+    <article class="result-question">
+      <header class="student-inline">
+        <span class="student-badge">Question {{ loop.index }}</span>
+        {% if question.is_unscored_pretest %}<span class="student-badge">Unscored pretest</span>
+        {% elif question.is_correct %}<span class="student-badge result-correct">Correct</span>
+        {% elif question.selected_answer_json %}<span class="student-badge result-wrong">Incorrect</span>
+        {% else %}<span class="student-badge">Unanswered</span>{% endif %}
+        <span class="student-badge">{{ question.time_spent_sec or 0 }} sec</span>
+        {% if question.answer_change_count %}<span class="student-badge">Changed {{ question.answer_change_count }} time{{ 's' if question.answer_change_count != 1 else '' }}</span>{% endif %}
+      </header>
+      <div class="exam-stem">{{ question.stem_html|safe }}</div>
+      <p><strong>Your answer:</strong> {{ question.selected_answer if question.selected_answer is not none else 'No answer' }}</p>
+      <p><strong>Correct answer:</strong> {{ question.correct_answer_display }}</p>
+      {% if question.question_type in ('mcq','sata','ordered') %}
+      <ul class="result-options">{% for option in question.options %}
+        <li class="{% if option.is_correct %}result-option-correct{% endif %}">
+          <strong>{{ option.option_key }}.</strong> {{ option.text_html|safe }}
+          {% if option.is_correct %}<span class="student-badge result-correct">Correct answer</span>{% endif %}
+          {% if question.question_type == 'mcq' and question.selected_answer == option.option_key %}<span class="student-badge">Your answer</span>{% elif question.question_type in ('sata','ordered') and question.selected_answer and option.option_key in question.selected_answer %}<span class="student-badge">Your answer</span>{% endif %}
+          {% if option.distractor_rationale and not option.is_correct %}<p>{{ option.distractor_rationale|render_text }}</p>{% endif %}
+        </li>
+      {% endfor %}</ul>
+      {% endif %}
+      <p><strong>Concept:</strong> {{ question.rationale_concept|render_text }}</p>
+      <p><strong>Rationale:</strong> {{ question.rationale_steps|render_text }}</p>
+      <p><strong>Distractor notes:</strong> {{ question.distractor_notes_json|render_text }}</p>
+      <p><strong>Memory cue:</strong> {{ question.mnemonic|render_text }}</p>
+      <button class="student-button" type="button" data-result-flag="{{ question.id }}">Report issue</button>
+    </article>
+    {% else %}<p class="student-empty">No questions were attached to this attempt.</p>{% endfor %}
+  </section>
+</div>
+<dialog class="student-modal" data-result-flag-dialog aria-labelledby="result-flag-title">
+  <form method="post" action="#" data-result-flag-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="attempt_id" value="{{ exam_attempt.id }}">
+    <h2 id="result-flag-title">Report a question issue</h2>
+    <label>Reason<select name="reason" required><option value="content_error">Content error</option><option value="answer_key">Answer key</option><option value="typo">Typo</option><option value="accessibility">Accessibility</option><option value="other">Other</option></select></label>
+    <label>Details<textarea name="student_note" maxlength="2000"></textarea></label>
+    <div class="student-actions"><button class="student-button student-button--primary" type="submit">Send report</button><button class="student-button" type="button" data-close-result-flag>Cancel</button></div>
+  </form>
+</dialog>
+<script src="{{ url_for('static', filename='js/student_results.js') }}" defer></script>
+{% endblock %}

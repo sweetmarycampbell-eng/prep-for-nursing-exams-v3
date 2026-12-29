@@ -1,0 +1,39 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero"><p class="portal-kicker">Track-matched practice</p><h2>Practice ladders</h2>
+    <p>Work through published practice tests in order. Only exams for your active study track appear here.</p>
+    {% if active_track == 'hesi_a2' %}
+    <div class="student-actions">
+      {% if show_all %}<a class="student-button" href="{{ url_for('student.practice') }}">Prioritize my subjects</a>
+      {% else %}<a class="student-button" href="{{ url_for('student.practice', show_all=1) }}">Show all 8 subjects</a>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% for subject in subject_order %}
+    {% set exams = grouped.get(subject, []) %}
+    {% if exams %}
+    <section class="student-card">
+      <p class="portal-kicker">{{ active_track|replace('_',' ')|upper }}</p><h2>{{ subject }}</h2>
+      <ul class="student-list">
+        {% for exam in exams %}
+        <li class="student-list-item">
+          <div>
+            <strong>{{ exam.title }}</strong>
+            <p>{{ exam.question_count }} questions{% if exam.duration_minutes %} · {{ exam.duration_minutes }} min{% endif %}{% if exam.ladder_order %} · Practice Test {{ exam.ladder_order }}{% endif %}</p>
+          </div>
+          {% if exam.unlocked %}
+            <a class="student-button student-button--primary" href="{{ url_for('student.exam_instructions', exam_id=exam.id) }}">View exam</a>
+          {% else %}
+            <a class="student-button student-locked" href="{{ url_for('public.pricing', track=active_track) }}">Locked · unlock access</a>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% elif show_all or active_track != 'hesi_a2' or subject in selected_subjects %}
+    <section class="student-card"><h2>{{ subject }}</h2><p class="student-empty">No published practice tests for this subject yet.</p></section>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

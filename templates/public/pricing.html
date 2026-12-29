@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block body_class %}pricing-page{% if selected_track == 'hesi_a2' %} pricing-page--hesi{% endif %}{% endblock %}
+{% block content %}
+<section class="page-hero page-hero--compact container"><div class="page-hero-copy">
+  <p class="eyebrow">Clear pricing, no recurring charge</p><h1>Choose the time you need.</h1>
+  <p class="hero-lede">One-time access for your selected exam track. No auto-renewal. Multiple practice tests per subject.</p>
+  <div class="track-toggle" role="group" aria-label="Choose an exam track">
+    <button type="button" class="track-toggle-button {% if selected_track == 'teas7' %}is-selected{% endif %}" data-track-choice="teas7" aria-pressed="{{ 'true' if selected_track == 'teas7' else 'false' }}">ATI TEAS 7</button>
+    <button type="button" class="track-toggle-button {% if selected_track == 'hesi_a2' %}is-selected{% endif %}" data-track-choice="hesi_a2" aria-pressed="{{ 'true' if selected_track == 'hesi_a2' else 'false' }}">HESI A2</button>
+  </div>
+  <p class="track-callout" id="track-callout" aria-live="polite">{% if selected_track == 'teas7' %}TEAS 7 ladder: Reading, Mathematics, Science, and English &amp; Language Usage, plus a four-section simulator.{% else %}HESI A2 ladder: customizable required subjects with multiple practice tests per selected subject.{% endif %}</p>
+</div></section>
+<section class="section container">
+  <div class="pricing-grid">
+    {% for key, plan in plans.items() %}
+    <article class="card pricing-card {% if key == 'days_60' %}pricing-card--featured{% endif %}" data-reveal>
+      <div class="pricing-card__badge-slot">{% if plan.badge %}<span class="badge badge--neutral">{{ plan.badge }}</span>{% endif %}</div>
+      <div class="pricing-card__heading"><h2 class="pricing-card__title">{{ plan.name }}</h2><p class="pricing-price"><span class="currency">$</span>{{ plan.amount_minor // 100 }}<span class="price-period">one-time</span></p><p class="pricing-access">{{ plan.access_days }} days of access</p></div>
+      <ul class="pricing-includes"><li>One exam track</li><li>Multiple practice tests per subject</li><li>Unlimited retakes during access</li><li>Study and performance tools</li></ul>
+      {% if pricing_user and pricing_user.role == 'student' and checkout_configured %}
+        <form method="post" action="{{ url_for('payments.checkout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_id" value="{{ key }}">
+          <input type="hidden" name="track" value="{{ selected_track }}" data-checkout-track>
+          <button class="button {% if key == 'days_60' %}button--{{ 'teas' if selected_track == 'teas7' else 'hesi' }}{% else %}button--outline{% endif %} pricing-cta" type="submit">Continue to checkout</button>
+        </form>
+      {% elif pricing_user and pricing_user.role == 'student' %}
+        <button class="button button--outline pricing-cta" type="button" disabled>Checkout unavailable</button>
+        <p class="pricing-checkout-note">Online checkout is not configured yet.</p>
+      {% elif pricing_user %}
+        <a class="button button--outline pricing-cta" href="{{ url_for('admin.admin_dashboard') if pricing_user.role == 'admin' else url_for('admin.examiner_dashboard') }}">Staff accounts cannot purchase student plans</a>
+      {% else %}
+        <div class="pricing-account-actions">
+          <a class="button {% if key == 'days_60' %}button--{{ 'teas' if selected_track == 'teas7' else 'hesi' }}{% else %}button--outline{% endif %} pricing-cta" data-track-link href="{{ url_for('auth.register',track=selected_track) }}">Create account</a>
+          <a class="text-link" href="{{ url_for('auth.login') }}">Already have an account? Log in</a>
+        </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="section section--soft">
+  <div class="container">
+    <div class="section-heading"><p class="eyebrow">Included study tools</p><h2>Practice, understand, and review.</h2></div>
+    <div class="table-wrap" role="region" aria-label="Plan feature comparison" tabindex="0"><table class="comparison-table">
+      <thead><tr><th scope="col">Included</th><th scope="col">30 Days<br><span>$59 one-time</span></th><th scope="col">60 Days<br><span>$89 one-time</span></th><th scope="col">90 Days<br><span>$139 one-time</span></th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Multiple practice tests per subject</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">Unlimited retakes during access</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">All five question formats</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">Five-part rationales</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">Full study analytics</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">Leitner missed-question queue</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">PDF reports</th><td>Included</td><td>Included</td><td>Included</td></tr>
+      <tr><th scope="row">Access period</th><td>30 days</td><td>60 days</td><td>90 days</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+<section class="section container">
+  <div class="section-heading"><p class="eyebrow">Before you choose</p><h2>Pricing questions.</h2></div>
+  <div class="faq-list">
+    <details><summary>Will I be charged again automatically?</summary><p>No. Each plan is a one-time purchase with no auto-renewal.</p></details>
+    <details><summary>Does one plan cover both tracks?</summary><p>Each plan covers one selected exam track: ATI TEAS 7 or HESI A2.</p></details>
+    <details><summary>Can I retake tests during my access period?</summary><p>Yes. Plans include unlimited retakes during the active access period.</p></details>
+  </div>
+</section>
+{% endblock %}

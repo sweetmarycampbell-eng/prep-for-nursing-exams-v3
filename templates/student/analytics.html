@@ -1,0 +1,71 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero">
+    <p class="portal-kicker">{{ active_track|upper }} practice data</p>
+    <h2>Study analytics</h2>
+    <p>These are estimates from your submitted practice attempts, not an official exam score.</p>
+    <a class="student-button" href="{{ url_for('student.analytics_print') }}">Print weak-subtopic cheat sheet</a>
+  </section>
+  {% if not analytics.submitted_attempts %}
+    <section class="student-card student-empty">
+      <h2>Analytics will appear after your first submitted attempt</h2>
+      <p>No practice data has been recorded yet. Start a practice test to build your personal trend and mastery view.</p>
+      <a class="student-button student-button--primary" href="{{ url_for('student.practice') }}">Browse practice tests</a>
+    </section>
+  {% else %}
+    <section class="student-grid">
+      <article class="student-card">
+        <p class="portal-kicker">Readiness predictor</p>
+        <h2>{{ analytics.readiness.band }}</h2>
+        <p class="student-kpi"><strong>{{ '%.1f'|format(analytics.readiness.estimate_pct) }}%</strong></p>
+        {% if analytics.readiness.target_score_pct is not none %}<p>Target cutoff: {{ '%.1f'|format(analytics.readiness.target_score_pct) }}%</p>{% endif %}
+        <p>{{ analytics.readiness.covered_subjects|length }} of {{ analytics.readiness.required_subjects|length }} required subjects covered.</p>
+        <p class="portal-muted">{{ analytics.readiness.disclaimer }}</p>
+      </article>
+      <article class="student-card">
+        <p class="portal-kicker">Answer-change forensics</p><h2>What changed after your first answer?</h2>
+        <div class="student-kpis">
+          <div class="student-kpi"><strong>{{ analytics.answer_changes.wrong_to_right }}</strong><span>W → R</span></div>
+          <div class="student-kpi"><strong>{{ analytics.answer_changes.right_to_wrong }}</strong><span>R → W</span></div>
+          <div class="student-kpi"><strong>{{ analytics.answer_changes.wrong_to_wrong }}</strong><span>W → W</span></div>
+        </div>
+        <p>Use your rationale review to distinguish a useful correction from a second-guess.</p>
+      </article>
+    </section>
+    <section class="student-card">
+      <h2>Score trend</h2>
+      <div class="analytics-chart"><canvas data-score-trend="{{ analytics.score_trend|tojson|forceescape }}" aria-label="Score trend chart"></canvas></div>
+    </section>
+    <section class="student-card">
+      <h2>Subtopic mastery</h2>
+      {% if analytics.heatmap %}
+      <div class="portal-table-wrap"><table class="portal-table">
+        <thead><tr><th>Subject</th><th>Subtopic</th><th>Accuracy</th><th>Correct / total</th><th>Average time</th><th>Band</th><th>Practice</th></tr></thead>
+        <tbody>{% for item in analytics.heatmap %}
+          <tr><td>{{ item.subject }}</td><td>{{ item.subtopic }}</td><td>{{ '%.1f'|format(item.accuracy_pct) }}%</td>
+          <td>{{ item.correct }} / {{ item.total }}</td><td>{{ '%.1f'|format(item.avg_time_sec) }} sec</td><td>{{ item.band|title }}</td>
+          <td><a href="{{ url_for('student.practice',subject=item.subject) }}">Practice</a></td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p>No answered subtopic data recorded yet.</p>{% endif %}
+    </section>
+    <section class="student-card">
+      <h2>Pacing and time sinks</h2>
+      <div class="student-kpis">
+        <div class="student-kpi"><strong>{{ analytics.pacing_quadrant.fast_right }}</strong><span>Strength · fast &amp; right</span></div>
+        <div class="student-kpi"><strong>{{ analytics.pacing_quadrant.slow_right }}</strong><span>Time sink · slow &amp; right</span></div>
+        <div class="student-kpi"><strong>{{ analytics.pacing_quadrant.fast_wrong }}</strong><span>Rushed · fast &amp; wrong</span></div>
+        <div class="student-kpi"><strong>{{ analytics.pacing_quadrant.slow_wrong }}</strong><span>Content gap · slow &amp; wrong</span></div>
+      </div>
+      <div class="analytics-chart"><canvas data-pacing="{{ analytics.pacing_quadrant.scatter_points|tojson|forceescape }}" aria-label="Pacing quadrant scatter chart"></canvas></div>
+    </section>
+    <section class="student-card">
+      <h2>Fatigue curve</h2><p>{{ analytics.fatigue_attempts }} submitted attempts with at least four scored questions.</p>
+      <div class="analytics-chart"><canvas data-fatigue="{{ analytics.fatigue_curve|tojson|forceescape }}" aria-label="Accuracy by question quartile"></canvas></div>
+    </section>
+  {% endif %}
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>
+{% endblock %}

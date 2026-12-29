@@ -1,0 +1,4 @@
+{% extends "portal.html" %}{% block portal_content %}
+<section class="portal-content-card"><p class="portal-kicker">Account management</p><h2>Create examiner account</h2>{% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
+<form class="portal-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Full name<input class="text-input" name="full_name" maxlength="100"></label><label>Email<input class="text-input" name="email" type="email" required autocomplete="email"></label><label>Initial password <span class="portal-muted">(at least 12 characters)</span><input class="text-input" name="password" type="password" minlength="12" required autocomplete="new-password"></label><button class="button button--teas">Create examiner</button></form></section>
+{% endblock %}

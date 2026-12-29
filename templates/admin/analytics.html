@@ -1,0 +1,40 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  <section class="portal-content-card">
+    <p class="portal-kicker">Question bank quality</p><h2>Question psychometrics</h2>
+    <p>Metrics use submitted scored attempts only. Items with fewer than five exposures have no quality alert.</p>
+    <form class="admin-filter-form" method="get" action="{{ url_for('admin.analytics_dashboard') }}">
+      <label>Track<select name="track"><option value="">All tracks</option>{% for key in ('teas7','hesi_a2') %}<option value="{{ key }}" {% if filters.track==key %}selected{% endif %}>{{ key|upper }}</option>{% endfor %}</select></label>
+      <label>Subject<select name="subject"><option value="">All subjects</option>{% for value in subjects %}<option value="{{ value }}" {% if filters.subject==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+      <label>Question type<select name="question_type"><option value="">All types</option>{% for value in ('mcq','sata','fill_blank','ordered','hotspot') %}<option value="{{ value }}" {% if filters.question_type==value %}selected{% endif %}>{{ value|replace('_',' ')|title }}</option>{% endfor %}</select></label>
+      <label>Alert<select name="alert">{% for value,label in [('all','All questions'),('possible_bad_key','Possible bad key'),('too_easy','Too easy'),('flagged','Open issue flags')] %}<option value="{{ value }}" {% if filters.alert==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <button class="button button--teas" type="submit">Apply filters</button>
+    </form>
+  </section>
+  <section class="portal-content-card">
+    <div class="portal-table-wrap"><table class="portal-table">
+      <thead><tr><th>Question</th><th>Track / subject</th><th>Type</th><th>Shown</th><th>P-value</th><th>Avg time</th><th>Changed</th><th>Open flags</th><th>Alerts</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for item in question_metrics %}
+        <tr>
+          <td><a href="{{ url_for('admin.question_edit',question_id=item.id) }}">#{{ item.id }} · {{ item.stem_html|striptags|truncate(90) }}</a><small>{{ item.subtopic or 'No subtopic' }}</small></td>
+          <td>{{ item.track }}<small>{{ item.subject }}</small></td><td>{{ item.question_type }}</td>
+          <td>{{ item.times_shown }}</td><td>{{ '%.1f%%'|format(item.p_value_pct) if item.p_value_pct is not none else '—' }}</td>
+          <td>{{ '%.1f sec'|format(item.avg_time_sec) if item.avg_time_sec is not none else '—' }}</td>
+          <td>{{ '%.1f%%'|format(item.change_rate_pct) if item.change_rate_pct is not none else '—' }}</td>
+          <td>{{ item.open_flags }}</td>
+          <td>{% for alert in item.alerts %}<span class="portal-pill">{{ alert|replace('_',' ') }}</span>{% else %}<span class="portal-muted">—</span>{% endfor %}</td>
+          <td>
+            <details data-distractor-details data-distractor-url="{{ url_for('admin.question_distractors',question_id=item.id) }}">
+              <summary>Distractors</summary><div data-distractor-results class="portal-muted">Open to load responses.</div>
+            </details>
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="10" class="admin-empty-note">No question metrics match these filters.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+<script src="{{ url_for('static',filename='js/admin_analytics.js') }}" defer></script>
+{% endblock %}
