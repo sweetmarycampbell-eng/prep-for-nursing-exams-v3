@@ -109,6 +109,15 @@
         <li><a href="{{ url_for('public.sample_questions', slug='english') }}">English</a></li>
       </ul>
     </nav>
+    <nav class="container footer-samples" aria-label="Study guides">
+      <h2 class="footer-heading">Study Guides</h2>
+      <ul class="footer-links">
+        <li><a href="{{ url_for('public.guides_index') }}">All guides</a></li>
+        <li><a href="{{ url_for('public.guide', slug='teas-7-score-requirements') }}">TEAS 7 Score Requirements</a></li>
+        <li><a href="{{ url_for('public.guide', slug='how-to-study-for-the-teas-7') }}">How to Study for the TEAS 7</a></li>
+        <li><a href="{{ url_for('public.guide', slug='teas-vs-hesi-a2') }}">TEAS vs HESI A2</a></li>
+      </ul>
+    </nav>
     <div class="container footer-bottom">
       <span>© {{ last_updated[-4:] }} {{ site.brand_name }}</span>
       <a href="mailto:{{ site.support_email }}">{{ site.support_email }}</a>

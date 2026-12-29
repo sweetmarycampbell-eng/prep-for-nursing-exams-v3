@@ -1,0 +1,9 @@
+<ul class="sample-links guide-links">
+  {% for guide_slug, item in guides.items() %}
+  <li class="card sample-link-card">
+    <span class="track-kicker">{{ item.kicker }}</span>
+    <h3><a href="{{ url_for('public.guide', slug=guide_slug) }}">{{ item.short_title }}</a></h3>
+    <p>{{ item.summary }}</p>
+  </li>
+  {% endfor %}
+</ul>

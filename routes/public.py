@@ -5,7 +5,9 @@ from flask import Blueprint, abort, current_app, make_response, render_template,
 
 from config import PLAN_CATALOG, SITE_CONFIG
 from db import get_db, utcnow
+from exam_redirects import exam_entry_links, signed_in_track
 from extensions import limiter
+from guides import GUIDES, GUIDES_PATH
 from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX, sample_slug_for_subject
 
 public = Blueprint("public", __name__)
@@ -126,7 +128,7 @@ def teas7():
         "/teas-7",
         {"@context": "https://schema.org", "@type": "Course", "name": "ATI TEAS 7 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
-    return render_template("public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES, **meta)
+    return render_template("public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES, guides=GUIDES, **meta)
 
 
 @public.get("/hesi-a2")
@@ -152,7 +154,7 @@ def free_practice():
         track = ""
     db = get_db()
     exams = db.execute(
-        """SELECT track, subject, title, slug, description, duration_minutes,
+        """SELECT id, track, subject, title, slug, description, duration_minutes,
                   (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id=exams.id) AS question_count
            FROM exams
            WHERE is_free=1 AND is_published=1
@@ -161,8 +163,10 @@ def free_practice():
         (track, track),
     ).fetchall()
     grouped = {}
+    active_track = signed_in_track()
     for row in exams:
         exam = dict(row)
+        exam["links"] = exam_entry_links(exam["id"], exam["track"], active_track)
         exam["sample_slug"] = sample_slug_for_subject(exam["subject"]) if exam["track"] == "teas7" else None
         grouped.setdefault(row["track"], {}).setdefault(row["subject"] or "Practice", []).append(exam)
     meta = page_meta(
@@ -217,7 +221,82 @@ def sample_questions(slug):
         abort(404)
     path = SAMPLE_PATH_PREFIX + slug
     meta = page_meta(page["title"], page["description"], path, quiz_schema(page, path))
-    return render_template("public/sample_questions.html", slug=slug, page=page, sample_pages=SAMPLE_PAGES, **meta)
+    free_exams = get_db().execute(
+        """SELECT id, subject FROM exams
+           WHERE track='teas7' AND is_free=1 AND is_published=1 AND exam_kind!='full_simulation'
+           ORDER BY exam_kind='free_sample' DESC, ladder_order, id"""
+    ).fetchall()
+    exam_id = next((row["id"] for row in free_exams if sample_slug_for_subject(row["subject"]) == slug), None)
+    links = exam_entry_links(exam_id, "teas7", signed_in_track())
+    return render_template("public/sample_questions.html", slug=slug, page=page, sample_pages=SAMPLE_PAGES, links=links, **meta)
+
+
+def _absolute(path):
+    return SITE_CONFIG["canonical_base_url"].rstrip("/") + path
+
+
+def breadcrumb_schema(crumbs):
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": index, "name": name, "item": _absolute(path)}
+            for index, (name, path) in enumerate(crumbs, start=1)
+        ],
+    }
+
+
+@public.get(GUIDES_PATH)
+def guides_index():
+    title = "TEAS 7 & HESI A2 Study Guides | PrepForNursingExams"
+    description = "Plain-language guides for nursing applicants: TEAS 7 score requirements, how to study for the TEAS 7, and how the TEAS compares with the HESI A2."
+    crumbs = [("Home", "/"), ("Study Guides", GUIDES_PATH)]
+    schema = [
+        {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "name": title,
+            "description": description,
+            "url": _absolute(GUIDES_PATH),
+            "hasPart": [
+                {"@type": "Article", "headline": guide["heading"], "url": _absolute(GUIDES_PATH + "/" + slug)}
+                for slug, guide in GUIDES.items()
+            ],
+        },
+        breadcrumb_schema(crumbs),
+    ]
+    meta = page_meta(title, description, GUIDES_PATH, schema)
+    return render_template("public/guides/index.html", guides=GUIDES, crumbs=crumbs, sample_pages=SAMPLE_PAGES, **meta)
+
+
+@public.get(GUIDES_PATH + "/<slug>")
+def guide(slug):
+    article = GUIDES.get(slug)
+    if article is None:
+        abort(404)
+    path = GUIDES_PATH + "/" + slug
+    crumbs = [("Home", "/"), ("Study Guides", GUIDES_PATH), (article["short_title"], path)]
+    organization = {"@type": "Organization", "name": SITE_CONFIG["brand_name"], "url": SITE_CONFIG["canonical_base_url"]}
+    schema = [
+        {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": article["heading"],
+            "description": article["description"],
+            "datePublished": article["published"],
+            "dateModified": article["modified"],
+            "author": organization,
+            "publisher": dict(organization, logo={"@type": "ImageObject", "url": _absolute("/static/img/logo-mark.png")}),
+            "image": _absolute("/static/img/og-share.png"),
+            "mainEntityOfPage": {"@type": "WebPage", "@id": _absolute(path)},
+        },
+        breadcrumb_schema(crumbs),
+    ]
+    meta = page_meta(article["title"], article["description"], path, schema)
+    return render_template(
+        "public/guides/{}.html".format(slug), slug=slug, guide=article, guides=GUIDES,
+        crumbs=crumbs, sample_pages=SAMPLE_PAGES, **meta,
+    )
 
 
 @public.get("/pricing")
@@ -357,6 +436,7 @@ def sitemap():
         "/refund-policy", "/copyright",
     ]
     paths += [SAMPLE_PATH_PREFIX + slug for slug in SAMPLE_PAGES]
+    paths += [GUIDES_PATH] + [GUIDES_PATH + "/" + slug for slug in GUIDES]
     base = SITE_CONFIG["canonical_base_url"].rstrip("/")
     body = render_template("public/sitemap.xml", paths=paths, base=base, updated=SITE_CONFIG["last_updated"])
     response = make_response(body)

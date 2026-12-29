@@ -31,6 +31,7 @@ from qrcode.image.svg import SvgPathImage
 
 import config
 from db import get_db, utcnow
+from exam_redirects import is_exam_next, safe_exam_next, safe_internal_path
 from extensions import limiter
 from mailer import send_password_reset
 from security import is_safe_url, login_required, role_required
@@ -108,8 +109,20 @@ def _sign_in(user, token=None):
     return token
 
 
-def _role_destination(role, target=None):
-    if target and is_safe_url(target):
+def _safe_login_next(target):
+    if not safe_internal_path(target) or not is_safe_url(target):
+        return ""
+    if is_exam_next(target):
+        return safe_exam_next(target)
+    return target
+
+
+def _role_destination(role, target=None, user=None):
+    target = _safe_login_next(target)
+    if target and is_exam_next(target):
+        # The exam page only opens exams in the user's own track.
+        target = safe_exam_next(target, user["primary_track"] or "") if user else ""
+    if target:
         return target
     return ROLE_DESTINATIONS.get(role, "/student")
 
@@ -193,6 +206,7 @@ def _login_track(value):
 def register():
     track = _login_track(request.values.get("track", ""))
     ref_code = (request.values.get("ref", "") or "").strip().upper()[:32]
+    next_url = safe_exam_next(request.values.get("next", ""))
     error = None
     if request.method == "POST":
         email = (request.form.get("email", "") or "").strip().lower()
@@ -201,6 +215,7 @@ def register():
         password_confirm = request.form.get("password_confirm", "")
         track = _login_track(request.form.get("track", ""))
         ref_code = (request.form.get("ref", "") or "").strip().upper()[:32]
+        next_url = safe_exam_next(request.form.get("next", ""))
         _, normalized_email = parseaddr(email)
         if not normalized_email or normalized_email != email or len(email) > 254 or not re.fullmatch(
             r"[^@\s]+@[^@\s]+\.[^@\s]+", email
@@ -273,7 +288,7 @@ def register():
                 current_app.logger.error("Could not allocate a unique referral code.")
                 error = "We could not create your account right now. Please try again."
             if created:
-                return redirect("/student")
+                return redirect(safe_exam_next(next_url, track) or "/student")
     return _auth_page(
         "auth/register.html",
         "Create your account | PrepForNursingExams",
@@ -281,6 +296,7 @@ def register():
         "/register",
         track=track,
         ref_code=ref_code,
+        next_url=next_url,
         error=error,
     )
 
@@ -303,7 +319,7 @@ def login():
         ):
             error = GENERIC_LOGIN_ERROR
         elif user["totp_enabled"]:
-            safe_next = next_url if is_safe_url(next_url) else ""
+            safe_next = _safe_login_next(next_url)
             session.clear()
             session.update(
                 pending_2fa_user_id=user["id"],
@@ -313,14 +329,15 @@ def login():
             return redirect(url_for("auth.login_2fa"))
         else:
             _sign_in(user)
-            return redirect(_role_destination(user["role"], next_url))
+            return redirect(_role_destination(user["role"], next_url, user))
     return _auth_page(
         "auth/login.html",
         "Log in | PrepForNursingExams",
         "Log in securely to continue your nursing exam preparation.",
         "/login",
         track=track,
-        next_url=next_url if is_safe_url(next_url) else "",
+        next_url=_safe_login_next(next_url),
+        register_next=safe_exam_next(next_url),
         error=error,
     )
 
@@ -358,12 +375,12 @@ def login_2fa():
                     safe_next = session.pop("pending_2fa_next", "")
                     _clear_pending_2fa()
                     _sign_in(user, _fresh_session_token())
-                    return redirect(_role_destination(user["role"], safe_next))
+                    return redirect(_role_destination(user["role"], safe_next, user))
             else:
                 safe_next = session.pop("pending_2fa_next", "")
                 _clear_pending_2fa()
                 _sign_in(user, _fresh_session_token())
-                return redirect(_role_destination(user["role"], safe_next))
+                return redirect(_role_destination(user["role"], safe_next, user))
     response = make_response(
         _auth_page(
             "auth/login_2fa.html",

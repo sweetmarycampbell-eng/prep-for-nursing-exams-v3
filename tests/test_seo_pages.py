@@ -102,8 +102,8 @@ def test_free_practice_card_details_and_links(app, client):
         db.commit()
     page = client.get("/free-practice").get_data(as_text=True)
     assert "2 questions · 57 minutes" in page
-    assert 'href="/register?track=teas7">Start sample</a>' in page
-    assert 'href="/login?track=teas7">Log in</a>' in page
+    assert 'href="/register?track=teas7&amp;next=/student/exams/{}">Start sample</a>'.format(exam_id) in page
+    assert 'href="/login?track=teas7&amp;next=/student/exams/{}">Log in</a>'.format(exam_id) in page
     assert "Read free Math sample questions" in page
     assert "Free samples are being prepared." in client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
 
