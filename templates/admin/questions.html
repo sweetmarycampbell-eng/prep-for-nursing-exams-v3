@@ -3,7 +3,7 @@
 <section class="portal-content-card">
   <div class="admin-section-heading">
     <div><h2>Central question bank</h2><p>{{ total }} matching question(s); list is paginated.</p></div>
-    <div class="admin-quick-actions"><a class="button button--teas" href="{{ url_for('admin.question_new') }}">+ New Question</a><a class="button button--outline" href="{{ url_for('admin.questions_import') }}">Import CSV</a><a class="button button--outline" href="{{ url_for('admin.questions_export',track=filters.track,subject=filters.subject,subtopic=filters.subtopic,question_type=filters.question_type,difficulty=filters.difficulty,qa_status=filters.qa_status,q=filters.q) }}">Export filtered CSV</a></div>
+    <div class="admin-quick-actions"><a class="button button--teas" href="{{ url_for('admin.question_new') }}">+ New Question</a><a class="button button--outline" href="{{ url_for('admin.questions_import') }}">Import CSV</a><a class="button button--outline" href="{{ url_for('admin.image_library') }}">Image library</a><a class="button button--outline" href="{{ url_for('admin.questions_export',track=filters.track,subject=filters.subject,subtopic=filters.subtopic,question_type=filters.question_type,difficulty=filters.difficulty,qa_status=filters.qa_status,q=filters.q) }}">Export filtered CSV</a></div>
   </div>
   <form class="admin-filter-form" method="get">
     <label>Track<select class="text-input" name="track"><option value="">All</option><option value="teas7" {% if filters.track == 'teas7' %}selected{% endif %}>ATI TEAS 7</option><option value="hesi_a2" {% if filters.track == 'hesi_a2' %}selected{% endif %}>HESI A2</option></select></label>

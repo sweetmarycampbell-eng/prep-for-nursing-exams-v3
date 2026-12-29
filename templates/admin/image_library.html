@@ -1,0 +1,39 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading">
+    <div><p class="portal-kicker">Question bank</p><h2>Image library</h2><p>Upload images here, then name them in the <code>image</code> or <code>passage_image</code> column of a CSV import.</p></div>
+    <div class="admin-quick-actions"><a class="button button--outline" href="{{ url_for('admin.questions_import') }}">Import CSV</a>{% if images %}<a class="button button--outline" href="{{ url_for('admin.image_library_csv') }}">Download filename list</a>{% endif %}</div>
+  </div>
+  {% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
+  {% if result %}
+    {% if result.saved %}
+    <div class="portal-alert portal-alert--success" role="status"><div><strong>{{ result.saved|length }} image(s) ready to use.</strong>
+      <ul>{% for item in result.saved %}<li><code>{{ item.original_name }}</code> → <code>{{ item.stored_name }}</code>{% if item.reused %} (already uploaded){% endif %}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    {% if result.rejected %}
+    <div class="portal-alert portal-alert--error" role="alert"><div><strong>{{ result.rejected|length }} file(s) rejected.</strong>
+      <ul>{% for item in result.rejected %}<li><code>{{ item.name }}</code>: {{ item.reason }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    {% if result.ignored %}<p class="portal-muted">Skipped {{ result.ignored }} system file(s) in the zip.</p>{% endif %}
+    {% if not result.saved and not result.rejected %}<p class="portal-alert portal-alert--warning">No images were found in that upload.</p>{% endif %}
+  {% endif %}
+  <form class="portal-form admin-import-form" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Images or a zip file<input class="text-input" name="images" type="file" multiple required accept=".jpg,.jpeg,.png,.gif,.webp,.zip"></label>
+    <p class="portal-muted">JPG, PNG, GIF, or WebP up to 5 MB each. Up to {{ max_files }} images and {{ max_request_mb }} MB per upload. SVG is not accepted.</p>
+    <button class="button button--teas" type="submit">Upload images</button>
+  </form>
+  <p class="portal-muted">Images use {{ used_mb }} MB. {{ free_mb }} MB of storage is free.</p>
+  {% if images %}
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Preview</th><th>Filename for CSV</th><th>Stored as</th><th>Used by</th><th></th></tr></thead><tbody>
+    {% for image in images %}
+    <tr><td><a href="{{ image.url }}" target="_blank" rel="noopener"><img class="admin-image-thumb" src="{{ image.url }}" alt="{{ image.original_name }}" loading="lazy"></a></td>
+      <td><code>{{ image.original_name }}</code></td><td><code>{{ image.stored_name }}</code><small>{{ (image.size_bytes / 1024)|round|int }} KB</small></td>
+      <td>{{ image.usage }}</td>
+      <td>{% if not image.usage %}<form method="post" action="{{ url_for('admin.image_library_delete', image_id=image.id) }}" data-confirm="Delete this unused image?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button--small button--outline" type="submit">Delete</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="admin-empty-note">No images uploaded yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -125,6 +125,13 @@ def create_app(test_config=None):
                                canonical_url=config.SITE_CONFIG["canonical_base_url"],
                                og_image_url=config.SITE_CONFIG["canonical_base_url"].rstrip("/") + "/static/img/og-share.png"), 404
 
+    @app.errorhandler(413)
+    def too_large(error):
+        return render_template_string(
+            "<main><h1>Upload too large</h1><p>Each upload is limited to 50 MB in total. "
+            "Go back and send fewer files at a time.</p></main>"
+        ), 413
+
     @app.errorhandler(500)
     def server_error(error):
         from flask import render_template

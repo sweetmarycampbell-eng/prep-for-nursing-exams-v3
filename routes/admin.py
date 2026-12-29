@@ -32,6 +32,7 @@ from werkzeug.utils import secure_filename
 import config
 from analytics import get_question_distractors, get_question_psychometrics, get_revenue_and_funnel
 from db import get_db, utcnow
+import question_images
 from security import (
     csv_safe_cell,
     is_safe_url,
@@ -59,6 +60,11 @@ LEGACY_IMPORT_COLUMNS = [
     "track", "subject", "question_type", "stem", "options", "correct_answer",
     "rationale", "subtopic", "difficulty", "accepted_text_answers", "numeric_value",
     "numeric_tolerance", "hotspot_image", "hotspot_meta_json",
+]
+# Optional columns that may follow either header above, in any order.
+IMAGE_IMPORT_COLUMNS = [
+    "image", "image_caption", "image_alt",
+    "passage_image", "passage_image_caption", "passage_image_alt",
 ]
 
 
@@ -1131,6 +1137,8 @@ def _question_form_payload(existing=None):
         "passage_id": request.form.get("passage_id", existing["passage_id"] if existing and existing["passage_id"] else ""),
         "qa_status": request.form.get("qa_status", existing["qa_status"] if existing else "draft"),
         "is_unscored_pretest": request.form.get("is_unscored_pretest", "1" if existing and existing["is_unscored_pretest"] else ""),
+        "image_alt": request.form.get("image_alt", (existing["image_alt"] or "") if existing else ""),
+        "image_caption": request.form.get("image_caption", (existing["image_caption"] or "") if existing else ""),
     }
     if not request.form and existing:
         try:
@@ -1299,8 +1307,24 @@ def _delete_image_if_unreferenced(path, excluded_question_id=None):
     count = get_db().execute(
         f"SELECT COUNT(*) FROM questions WHERE {' AND '.join(clauses)}", params
     ).fetchone()[0]
-    if not count:
-        os.remove(candidate)
+    if count or question_images.is_library_image(os.path.basename(candidate)):
+        return
+    if get_db().execute("SELECT 1 FROM passages WHERE image_path=? LIMIT 1", (candidate,)).fetchone():
+        return
+    os.remove(candidate)
+
+
+def _admin_image_url(path):
+    path = _absolute_image(path)
+    return url_for("admin.question_image", filename=os.path.basename(path)) if path else None
+
+
+def _form_upload(*names):
+    for name in names:
+        upload = request.files.get(name)
+        if upload and upload.filename:
+            return name, upload
+    return None, None
 
 
 def _render_question_form(question_id=None, error=None):
@@ -1346,11 +1370,19 @@ def _save_question(question_id=None):
     old_image = existing["image_path"] if existing else None
     remove_image = request.form.get("remove_image") == "1"
     image_path = None if remove_image else old_image
-    upload = request.files.get("hotspot_image")
+    is_hotspot = payload["question_type"] == "hotspot"
+    field, upload = _form_upload(*(("hotspot_image", "question_image") if is_hotspot else ("question_image", "hotspot_image")))
+    image_alt = image_caption = None
+    if upload or image_path:
+        image_alt, image_caption = question_images.clean_image_text(
+            payload["image_alt"], payload["image_caption"], require_alt=not is_hotspot)
     new_image = None
     if upload and upload.filename:
         try:
-            new_image = validate_and_save_image(upload, current_app.config["UPLOAD_DIR"])
+            if is_hotspot and field == "hotspot_image":
+                new_image = validate_and_save_image(upload, current_app.config["UPLOAD_DIR"])
+            else:
+                new_image = question_images.save_image(upload)
         except ValueError as exc:
             raise ValueError(str(exc))
         image_path = new_image
@@ -1400,6 +1432,7 @@ def _save_question(question_id=None):
                 (*values[:-1], session["user_id"], now, now),
             )
             question_id = cursor.lastrowid
+        db.execute("UPDATE questions SET image_alt=?,image_caption=? WHERE id=?", (image_alt, image_caption, question_id))
         db.execute("DELETE FROM options WHERE question_id=?", (question_id,))
         for index, option in enumerate(payload["options"]):
             correct_order = payload["correct_order"].get(option["option_key"])
@@ -1477,6 +1510,8 @@ def question_duplicate(question_id):
         ),
     )
     clone_id = cursor.lastrowid
+    db.execute("UPDATE questions SET image_alt=?,image_caption=? WHERE id=?",
+               (values["image_alt"], values["image_caption"], clone_id))
     for option in db.execute("SELECT * FROM options WHERE question_id=? ORDER BY sort_order,id", (question_id,)).fetchall():
         db.execute(
             """INSERT INTO options(question_id,option_key,text_html,is_correct,correct_order,
@@ -1516,7 +1551,73 @@ def question_delete(question_id):
 def question_image(filename):
     if filename != os.path.basename(filename) or filename.startswith("."):
         abort(404)
-    return send_from_directory(current_app.config["UPLOAD_DIR"], filename, max_age=3600)
+    return question_images.serve_image(filename)
+
+
+def _render_image_library(result=None, error=None):
+    db = get_db()
+    usage = question_images.image_usage(db)
+    images = [dict(row) for row in db.execute("SELECT * FROM image_library ORDER BY id DESC").fetchall()]
+    for image in images:
+        image["usage"] = usage.get(image["stored_name"], 0)
+        image["url"] = url_for("admin.question_image", filename=image["stored_name"])
+    root = _import_upload_dir()
+    used = sum(entry.stat().st_size for entry in os.scandir(root) if entry.is_file(follow_symlinks=False))
+    return _render_portal(
+        "admin/image_library.html", "Image library", "/admin/questions/image-library",
+        images=images, result=result, error=error,
+        used_mb=round(used / (1024 * 1024), 1),
+        free_mb=shutil.disk_usage(root).free // (1024 * 1024),
+        max_files=question_images.MAX_BULK_FILES,
+        max_request_mb=(current_app.config.get("MAX_CONTENT_LENGTH") or 50 * 1024 * 1024) // (1024 * 1024),
+    )
+
+
+@admin.route("/admin/questions/image-library", methods=["GET", "POST"])
+@role_required("admin", "examiner")
+def image_library():
+    if request.method == "GET":
+        return _render_image_library()
+    uploads = [item for item in request.files.getlist("images") if item and item.filename]
+    if not uploads:
+        return _render_image_library(error="Choose one or more images or a zip file.")
+    batch = question_images.BulkUpload(session["user_id"])
+    for item in uploads:
+        batch.add(item)
+    get_db().commit()
+    return _render_image_library(result={"saved": batch.saved, "rejected": batch.rejected, "ignored": batch.ignored})
+
+
+@admin.get("/admin/questions/image-library/list.csv")
+@role_required("admin", "examiner")
+def image_library_csv():
+    output = io.StringIO(newline="")
+    output.write("original_name,stored_name\r\n")
+    for row in get_db().execute("SELECT original_name,stored_name FROM image_library ORDER BY original_name").fetchall():
+        output.write(",".join(csv_safe_cell(value) for value in (row[0], row[1])) + "\r\n")
+    response = make_response(output.getvalue())
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = "attachment; filename=image-library.csv"
+    return response
+
+
+@admin.post("/admin/questions/image-library/<int:image_id>/delete")
+@role_required("admin", "examiner")
+def image_library_delete(image_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM image_library WHERE id=?", (image_id,)).fetchone()
+    if not row:
+        abort(404)
+    if question_images.image_usage(db).get(row["stored_name"]):
+        flash("This image is still used by a question or passage.", "warning")
+    else:
+        db.execute("DELETE FROM image_library WHERE id=?", (image_id,))
+        db.commit()
+        path = question_images.stored_file(row["stored_name"])
+        if path:
+            os.remove(path)
+        flash("Image deleted.", "success")
+    return redirect(url_for("admin.image_library"))
 
 
 @admin.get("/admin/questions/export.csv")
@@ -1653,6 +1754,22 @@ def _uploaded_image_is_valid(filename):
     )
 
 
+def _import_image(reference, column, row_number):
+    name = question_images.resolve_image_reference(reference)
+    if not name or not _uploaded_image_is_valid(name):
+        raise ValueError(f"Row {row_number}: {column} '{reference[:150]}' was not found. Upload it to the image library first.")
+    return name
+
+
+def _import_image_text(alt, caption, prefix, row_number, require_alt=True):
+    try:
+        return question_images.clean_image_text(
+            alt, caption, require_alt=require_alt,
+            alt_label=prefix + "image_alt", caption_label=prefix + "image_caption")
+    except ValueError as exc:
+        raise ValueError(f"Row {row_number}: {exc}")
+
+
 def _normalized_stem(stem):
     plain = re.sub(r"<[^>]*>", " ", stem or "")
     return " ".join(plain.casefold().split())
@@ -1718,6 +1835,36 @@ def _normalize_import_row(row, row_number):
     if question_type == "fill_blank" and not accepted and numeric_value is None:
         raise ValueError(f"Row {row_number}: fill_blank needs accepted text or a numeric value.")
     hotspot_image = (row.get("hotspot_image") or "").strip()
+    image_ref = (row.get("image") or "").strip()
+    image_alt = (row.get("image_alt") or "").strip()
+    image_caption = (row.get("image_caption") or "").strip()
+    if image_ref:
+        image_name = _import_image(image_ref, "image", row_number)
+        if hotspot_image and (question_images.resolve_image_reference(hotspot_image) or hotspot_image) != image_name:
+            raise ValueError(f"Row {row_number}: image and hotspot_image name different files. Fill in only one.")
+        hotspot_image = image_name
+    elif question_type == "hotspot" and hotspot_image and not _uploaded_image_is_valid(hotspot_image):
+        hotspot_image = question_images.resolve_image_reference(hotspot_image) or hotspot_image
+    if image_ref or (question_type == "hotspot" and (image_alt or image_caption)):
+        image_alt, image_caption = _import_image_text(
+            image_alt, image_caption, "", row_number, require_alt=question_type != "hotspot")
+    elif image_alt or image_caption:
+        raise ValueError(f"Row {row_number}: image_alt and image_caption need a file named in the image column.")
+    else:
+        image_alt = image_caption = None
+    passage_ref = (row.get("passage_image") or "").strip()
+    passage_alt = (row.get("passage_image_alt") or "").strip()
+    passage_caption = (row.get("passage_image_caption") or "").strip()
+    passage_image = None
+    if passage_ref:
+        if not (row.get("passage_key") or "").strip():
+            raise ValueError(f"Row {row_number}: passage_image needs a passage_key.")
+        passage_image = _import_image(passage_ref, "passage_image", row_number)
+        passage_alt, passage_caption = _import_image_text(passage_alt, passage_caption, "passage_", row_number)
+    elif passage_alt or passage_caption:
+        raise ValueError(f"Row {row_number}: passage_image_alt and passage_image_caption need a file named in passage_image.")
+    else:
+        passage_alt = passage_caption = None
     hotspot_meta = None
     if question_type == "hotspot":
         if not _uploaded_image_is_valid(hotspot_image):
@@ -1767,6 +1914,11 @@ def _normalize_import_row(row, row_number):
         "numeric_tolerance": numeric_tolerance,
         "hotspot_image": hotspot_image or None,
         "hotspot_meta": hotspot_meta,
+        "image_alt": image_alt,
+        "image_caption": image_caption,
+        "passage_image": passage_image,
+        "passage_image_alt": passage_alt,
+        "passage_image_caption": passage_caption,
         "passage_key": (row.get("passage_key") or "").strip(),
         "passage_title": row.get("passage_title") or "",
         "passage_body": row.get("passage_body") or "",
@@ -1786,7 +1938,12 @@ def _read_import_csv(content):
     reader = csv.DictReader(io.StringIO(text))
     headers = [header.strip() for header in (reader.fieldnames or [])]
     if headers not in (IMPORT_COLUMNS, LEGACY_IMPORT_COLUMNS):
-        raise ValueError("CSV must use the 23-column template or the compatible 14-column format.")
+        extra = [header for header in headers if header in IMAGE_IMPORT_COLUMNS]
+        base = headers[:len(headers) - len(extra)]
+        if not (extra and len(set(extra)) == len(extra) and headers[len(base):] == extra
+                and base in (IMPORT_COLUMNS, LEGACY_IMPORT_COLUMNS)):
+            raise ValueError("CSV must use the 23-column template or the compatible 14-column format, "
+                             "optionally followed by the image columns.")
     rows = []
     for row_number, raw in enumerate(reader, start=2):
         if None in raw:
@@ -1816,6 +1973,7 @@ def _validate_import_rows(raw_rows, skip_duplicates, target_exam_id=None):
         if not target_exam:
             errors.append("Choose a valid target exam.")
     seen = set()
+    passage_images = {}
     validated = []
     for raw in raw_rows:
         row_number = int(raw.get("__row_number", 0) or 0)
@@ -1846,6 +2004,18 @@ def _validate_import_rows(raw_rows, skip_duplicates, target_exam_id=None):
         else:
             item["skip"] = False
         seen.add(stem_key)
+        if item["passage_image"] and not item["skip"]:
+            key = (item["track"], item["subject"], item["passage_key"])
+            if key in passage_images:
+                if passage_images[key] != item["passage_image"]:
+                    item["errors"].append(f"Row {row_number}: passage '{key[2]}' already has a different passage_image in this file.")
+            else:
+                passage_images[key] = item["passage_image"]
+                current = db.execute(
+                    """SELECT image_path FROM passages WHERE track=? AND subject=? AND passage_key=?
+                       ORDER BY id LIMIT 1""", key).fetchone()
+                if current and current["image_path"] and os.path.basename(current["image_path"]) != item["passage_image"]:
+                    item["errors"].append(f"Row {row_number}: passage '{key[2]}' already has a different image. Change it in the passage editor.")
         if item["errors"]:
             errors.extend(item["errors"])
         validated.append(item)
@@ -1867,7 +2037,7 @@ def _preview_context(raw_rows, skip_duplicates, publish_immediately, target_exam
 
 def _import_template_response():
     output = io.StringIO(newline="")
-    output.write(",".join(csv_safe_cell(column) for column in IMPORT_COLUMNS) + "\r\n")
+    output.write(",".join(csv_safe_cell(column) for column in IMPORT_COLUMNS + IMAGE_IMPORT_COLUMNS) + "\r\n")
     response = make_response(output.getvalue())
     response.headers["Content-Type"] = "text/csv; charset=utf-8"
     response.headers["Content-Disposition"] = "attachment; filename=question-import-template.csv"
@@ -1948,6 +2118,13 @@ def _insert_import_rows(db, rows, publish_immediately, target_exam):
                     )
                     passage_id = cursor.lastrowid
                 passage_ids[passage_key] = passage_id
+            if item.get("passage_image"):
+                db.execute(
+                    """UPDATE passages SET image_path=?,image_alt=?,image_caption=?
+                       WHERE id=? AND (image_path IS NULL OR image_path='')""",
+                    (os.path.join(_import_upload_dir(), item["passage_image"]),
+                     item["passage_image_alt"], item["passage_image_caption"], passage_id),
+                )
         accepted_json = json.dumps(
             {
                 "answers": item["accepted"],
@@ -1978,6 +2155,9 @@ def _insert_import_rows(db, rows, publish_immediately, target_exam):
             ),
         )
         question_id = cursor.lastrowid
+        if item.get("image_alt") or item.get("image_caption"):
+            db.execute("UPDATE questions SET image_alt=?,image_caption=? WHERE id=?",
+                       (item["image_alt"], item["image_caption"], question_id))
         imported_ids.append(question_id)
         for index, option in enumerate(item["options"]):
             db.execute(
@@ -2161,8 +2341,25 @@ def _passage_form(existing=None, error=None):
         "Edit passage" if existing else "Create passage",
         f"/admin/passages/{existing['id']}/edit" if existing else "/admin/passages/new",
         passage=existing, values=values, error=error,
+        image_url=_admin_image_url(existing["image_path"]) if existing else None,
         subjects_by_track=config.TRACK_SUBJECT_PRESETS,
     )
+
+
+def _passage_image_values(existing=None):
+    """Return (image_path, alt, caption) for a submitted passage form."""
+    old_image = existing["image_path"] if existing else None
+    image_path = None if request.form.get("remove_image") == "1" else old_image
+    _, upload = _form_upload("passage_image")
+    if not upload and not image_path:
+        return None, None, None
+    alt, caption = question_images.clean_image_text(
+        request.form.get("image_alt", existing["image_alt"] if existing else ""),
+        request.form.get("image_caption", existing["image_caption"] if existing else ""),
+    )
+    if upload:
+        image_path = question_images.save_image(upload)
+    return image_path, alt, caption
 
 
 @admin.route("/admin/passages/new", methods=["GET", "POST"])
@@ -2174,14 +2371,20 @@ def passage_new():
         title = request.form.get("title", "").strip()
         if not _track_subject_valid(track, subject) or not title:
             return _passage_form(error="Choose a valid track and subject and enter a title.")
+        try:
+            image_values = _passage_image_values()
+        except ValueError as exc:
+            return _passage_form(error=str(exc))
         db = get_db()
         db.execute(
-            """INSERT INTO passages(track,subject,passage_key,title,body_html,source_note,created_by,created_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
+            """INSERT INTO passages(track,subject,passage_key,title,body_html,source_note,created_by,created_at,
+                                    image_path,image_alt,image_caption)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 track, subject, request.form.get("passage_key", "").strip()[:100] or None,
                 title[:180], sanitize_html(request.form.get("body_html", "")),
                 sanitize_html(request.form.get("source_note", "")), session["user_id"], utcnow(),
+                *image_values,
             ),
         )
         db.commit()
@@ -2203,16 +2406,23 @@ def passage_edit(passage_id):
         title = request.form.get("title", "").strip()
         if not _track_subject_valid(track, subject) or not title:
             return _passage_form(passage, "Choose a valid track and subject and enter a title.")
+        try:
+            image_values = _passage_image_values(passage)
+        except ValueError as exc:
+            return _passage_form(passage, str(exc))
         db.execute(
-            """UPDATE passages SET track=?,subject=?,passage_key=?,title=?,body_html=?,source_note=?
+            """UPDATE passages SET track=?,subject=?,passage_key=?,title=?,body_html=?,source_note=?,
+               image_path=?,image_alt=?,image_caption=?
                WHERE id=?""",
             (
                 track, subject, request.form.get("passage_key", "").strip()[:100] or None,
                 title[:180], sanitize_html(request.form.get("body_html", "")),
-                sanitize_html(request.form.get("source_note", "")), passage_id,
+                sanitize_html(request.form.get("source_note", "")), *image_values, passage_id,
             ),
         )
         db.commit()
+        if passage["image_path"] and passage["image_path"] != image_values[0]:
+            _delete_image_if_unreferenced(passage["image_path"])
         flash("Passage updated.", "success")
         return redirect(url_for("admin.passages_list"))
     return _passage_form(passage)
@@ -2226,8 +2436,11 @@ def passage_delete(passage_id):
     if refs:
         flash(f"This passage is used by {refs} question(s); unlink it from those questions before deleting.", "warning")
     else:
+        old = db.execute("SELECT image_path FROM passages WHERE id=?", (passage_id,)).fetchone()
         db.execute("DELETE FROM passages WHERE id=?", (passage_id,))
         db.commit()
+        if old and old["image_path"]:
+            _delete_image_if_unreferenced(old["image_path"])
         flash("Passage deleted.", "success")
     return redirect(url_for("admin.passages_list"))
 

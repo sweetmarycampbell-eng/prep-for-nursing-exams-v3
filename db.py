@@ -183,7 +183,44 @@ CREATE TABLE IF NOT EXISTS student_reviews (
  created_at TEXT NOT NULL, approved_at TEXT,
  FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS image_library (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ original_name TEXT NOT NULL COLLATE NOCASE, stored_name TEXT NOT NULL,
+ size_bytes INTEGER NOT NULL DEFAULT 0, created_by INTEGER, created_at TEXT NOT NULL,
+ FOREIGN KEY(created_by) REFERENCES users(id),
+ UNIQUE(original_name), UNIQUE(stored_name)
+);
 """
+
+# Additive, nullable columns applied to existing databases. Never rename or drop here.
+# questions.image_path already exists and is shared by every question type.
+ADDED_COLUMNS = {
+    "questions": (("image_caption", "TEXT"), ("image_alt", "TEXT")),
+    "passages": (("image_path", "TEXT"), ("image_caption", "TEXT"), ("image_alt", "TEXT")),
+}
+
+
+def apply_migrations(conn):
+    """Add any missing columns. Safe to run repeatedly and from several workers."""
+    def missing():
+        todo = []
+        for table, columns in ADDED_COLUMNS.items():
+            present = {row[1] for row in conn.execute("PRAGMA table_info({})".format(table)).fetchall()}
+            todo.extend((table, name, kind) for name, kind in columns if name not in present)
+        return todo
+
+    if not missing():
+        return []
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        todo = missing()
+        for table, name, kind in todo:
+            conn.execute("ALTER TABLE {} ADD COLUMN {} {}".format(table, name, kind))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return ["{}.{}".format(table, name) for table, name, _ in todo]
 
 
 def utcnow():
@@ -243,6 +280,7 @@ CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 CREATE INDEX IF NOT EXISTS idx_reset_token_hash ON password_reset_tokens(token_hash);
 """)
     conn.commit()
+    apply_migrations(conn)
     try:
         bootstrap_admin(app, conn)
     finally:

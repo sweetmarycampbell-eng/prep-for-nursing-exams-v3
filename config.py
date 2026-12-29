@@ -9,6 +9,8 @@ DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
 os.makedirs(DATA_DIR, exist_ok=True)
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+# Largest request body accepted (bulk image uploads). Each image is still capped at 5 MB.
+MAX_CONTENT_LENGTH = 50 * 1024 * 1024
 DATABASE_PATH = os.path.join(DATA_DIR, "prep_nursing.db")
 
 SECRET_KEY = os.environ.get("SECRET_KEY")

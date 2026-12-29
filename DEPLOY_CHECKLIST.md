@@ -70,7 +70,8 @@ Set these in the Render service environment. Use the dashboard's secret controls
 
 - [ ] Create and publish at least one free sample quiz for each track.
 - [ ] Validate that free samples open for signed-in students without paid access, while paid exams remain locked until payment is verified.
-- [ ] Prepare question imports using the current **23-column CSV template** from the admin question-import page.
+- [ ] Prepare question imports using the current **CSV template** (23 standard columns plus 6 optional image columns) from the admin question-import page. Older 23-column files still work.
+- [ ] Upload any images named in a CSV to the admin **Image library** before importing, and check free space on the data disk.
 - [ ] Upload small batches first, inspect stems, answers, rationales, images, track assignments, and question types, then publish reviewed content.
 
 ## 8. Submit the sitemap
