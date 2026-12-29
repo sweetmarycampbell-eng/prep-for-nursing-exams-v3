@@ -1,7 +1,29 @@
 (function () {
   "use strict";
   const canvas = document.getElementById("hero-canvas");
-  if (!canvas || !window.THREE || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const loader = document.currentScript;
+  const threeSrc = loader && loader.getAttribute("data-three-src");
+  if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Load three.js only after the page has loaded and the browser is idle.
+  function loadThree() {
+    if (window.THREE) { initHero(); return; }
+    if (!threeSrc) return;
+    const script = document.createElement("script");
+    script.src = threeSrc;
+    script.async = true;
+    script.onload = initHero;
+    document.body.appendChild(script);
+  }
+  function scheduleThree() {
+    if ("requestIdleCallback" in window) window.requestIdleCallback(loadThree, { timeout: 2500 });
+    else window.setTimeout(loadThree, 200);
+  }
+  if (document.readyState === "complete") scheduleThree();
+  else window.addEventListener("load", scheduleThree, { once: true });
+
+  function initHero() {
+  if (!window.THREE) return;
 
   const fallback = document.querySelector(".hero-static-art");
   let renderer;
@@ -111,4 +133,5 @@
     observer.observe(canvas);
   }
   start();
+  }
 })();

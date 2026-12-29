@@ -1,11 +1,12 @@
 import re
 from urllib.parse import urljoin
 
-from flask import Blueprint, current_app, make_response, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, make_response, render_template, request, session, url_for
 
 from config import PLAN_CATALOG, SITE_CONFIG
 from db import get_db, utcnow
 from extensions import limiter
+from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX, sample_slug_for_subject
 
 public = Blueprint("public", __name__)
 
@@ -103,12 +104,12 @@ def home():
         },
     ]
     meta = page_meta(
-        "ATI TEAS 7 & HESI A2 Exam Prep | PrepForNursingExams",
-        "Prepare with focused ATI TEAS 7 and HESI A2 practice, step-by-step rationales, and useful study analytics.",
+        "TEAS 7 & HESI A2 Practice Tests | PrepForNursingExams",
+        "Nursing entrance exam practice for the ATI TEAS 7 and HESI A2. Start with free practice questions, then study with clear rationales and analytics.",
         "/",
         jsonld,
     )
-    return render_template("public/home.html", **meta)
+    return render_template("public/home.html", sample_pages=SAMPLE_PAGES, **meta)
 
 
 @public.get("/teas-7")
@@ -120,12 +121,12 @@ def teas7():
         ("English & Language Usage", 37, 37),
     ]
     meta = page_meta(
-        "ATI TEAS 7 Prep & Practice Tests | PrepForNursingExams",
-        "Prepare across the four ATI TEAS 7 sections with multiple practice tests per subject and a full four-section simulator.",
+        "ATI TEAS 7 Practice Tests & Prep | PrepForNursingExams",
+        "Take an ATI TEAS practice test for Reading, Math, Science, or English. Start free, review clear explanations, and build toward a full simulation.",
         "/teas-7",
         {"@context": "https://schema.org", "@type": "Course", "name": "ATI TEAS 7 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
-    return render_template("public/teas7.html", blueprint=blueprint, **meta)
+    return render_template("public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES, **meta)
 
 
 @public.get("/hesi-a2")
@@ -136,8 +137,8 @@ def hesi_a2():
         ("Anatomy & Physiology", 25, 25), ("Physics", 25, 25),
     ]
     meta = page_meta(
-        "HESI A2 Prep & Practice Tests | PrepForNursingExams",
-        "Prepare for the HESI A2 with customizable required subjects and multiple practice tests for each selected subject.",
+        "HESI A2 Practice Tests & Prep | PrepForNursingExams",
+        "HESI A2 practice tests for the subjects your program requires. Choose your sections, review clear explanations, and retake tests as you study.",
         "/hesi-a2",
         {"@context": "https://schema.org", "@type": "Course", "name": "HESI A2 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
@@ -151,7 +152,8 @@ def free_practice():
         track = ""
     db = get_db()
     exams = db.execute(
-        """SELECT track, subject, title, slug, description
+        """SELECT track, subject, title, slug, description, duration_minutes,
+                  (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id=exams.id) AS question_count
            FROM exams
            WHERE is_free=1 AND is_published=1
              AND (?='' OR track=?)
@@ -160,13 +162,62 @@ def free_practice():
     ).fetchall()
     grouped = {}
     for row in exams:
-        grouped.setdefault(row["track"], {}).setdefault(row["subject"] or "Practice", []).append(dict(row))
+        exam = dict(row)
+        exam["sample_slug"] = sample_slug_for_subject(exam["subject"]) if exam["track"] == "teas7" else None
+        grouped.setdefault(row["track"], {}).setdefault(row["subject"] or "Practice", []).append(exam)
     meta = page_meta(
-        "Free Practice Questions | PrepForNursingExams",
-        "Explore published free ATI TEAS 7 and HESI A2 sample practice exams.",
+        "Free TEAS 7 Practice Tests & Questions | PrepForNursingExams",
+        "Start your nursing entrance exam practice free. Try TEAS 7 sample questions with answers or take a full free TEAS 7 practice test with an account.",
         "/free-practice",
     )
-    return render_template("public/free_practice.html", track_filter=track, grouped_exams=grouped, **meta)
+    return render_template("public/free_practice.html", track_filter=track, grouped_exams=grouped, sample_pages=SAMPLE_PAGES, **meta)
+
+
+def quiz_schema(page, path):
+    questions = []
+    for group in page["groups"]:
+        for item in group["questions"]:
+            question = {
+                "@type": "Question",
+                "eduQuestionType": "Multiple choice",
+                "name": "Question {}".format(item["number"]),
+                "text": item["stem"],
+                "encodingFormat": "text/plain",
+                "suggestedAnswer": [
+                    {"@type": "Answer", "position": index, "encodingFormat": "text/plain", "text": option["text"]}
+                    for index, option in enumerate(item["options"]) if option["letter"] != item["answer_letter"]
+                ],
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "position": "ABCD".index(item["answer_letter"]),
+                    "encodingFormat": "text/plain",
+                    "text": item["answer"],
+                    "answerExplanation": {"@type": "Comment", "text": item["explanation"]},
+                },
+            }
+            questions.append(question)
+    return {
+        "@context": "https://schema.org",
+        "@type": "Quiz",
+        "name": page["title"],
+        "description": page["description"],
+        "url": SITE_CONFIG["canonical_base_url"].rstrip("/") + path,
+        "about": {"@type": "Thing", "name": "ATI TEAS 7 " + page["db_subject"]},
+        "educationalAlignment": [
+            {"@type": "AlignmentObject", "alignmentType": "educationalSubject", "targetName": page["db_subject"]},
+        ],
+        "hasPart": questions,
+    }
+
+
+@public.get(SAMPLE_PATH_PREFIX + "<slug>")
+def sample_questions(slug):
+    page = SAMPLE_PAGES.get(slug)
+    if page is None:
+        abort(404)
+    path = SAMPLE_PATH_PREFIX + slug
+    meta = page_meta(page["title"], page["description"], path, quiz_schema(page, path))
+    return render_template("public/sample_questions.html", slug=slug, page=page, sample_pages=SAMPLE_PAGES, **meta)
 
 
 @public.get("/pricing")
@@ -175,8 +226,8 @@ def pricing():
     if selected_track not in ("teas7", "hesi_a2"):
         selected_track = "teas7"
     meta = page_meta(
-        "Plans & Pricing | PrepForNursingExams",
-        "Choose 30, 60, or 90 days of one-time ATI TEAS 7 or HESI A2 preparation access. No auto-renewal.",
+        "TEAS 7 & HESI A2 Practice Test Pricing | One-Time Plans",
+        "One-time pricing for TEAS 7 or HESI A2 practice tests: 30, 60, or 90 days of access from $59. No subscription and no auto-renewal.",
         "/pricing",
     )
     pricing_user = None
@@ -305,6 +356,7 @@ def sitemap():
         "/reviews", "/faq", "/about", "/contact", "/terms", "/privacy",
         "/refund-policy", "/copyright",
     ]
+    paths += [SAMPLE_PATH_PREFIX + slug for slug in SAMPLE_PAGES]
     base = SITE_CONFIG["canonical_base_url"].rstrip("/")
     body = render_template("public/sitemap.xml", paths=paths, base=base, updated=SITE_CONFIG["last_updated"])
     response = make_response(body)

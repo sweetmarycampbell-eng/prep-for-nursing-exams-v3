@@ -3,8 +3,8 @@
 {% block content %}
 <section class="page-hero page-hero--teas container">
   <div class="page-hero-copy">
-    <p class="eyebrow">ATI TEAS 7 preparation</p>
-    <h1>Make every practice session count.</h1>
+    <p class="eyebrow">Make every practice session count</p>
+    <h1>ATI TEAS 7 practice tests.</h1>
     <p class="hero-lede">Build familiarity with the four TEAS 7 sections through focused subject practice, clear explanations, and a full-section simulator.</p>
     <div class="hero-actions"><a class="button button--teas" href="{{ url_for('public.free_practice', track='teas7') }}">Try free sample questions</a><a class="button button--outline" href="{{ url_for('public.pricing', track='teas7') }}">View plans</a></div>
     <p class="hero-note">Try free sample questions before choosing a plan.</p>
@@ -20,6 +20,10 @@
     </tbody></table>
   </div>
   <p class="fine-print">The total includes scored and unscored questions as described in the preparation blueprint.</p>
+</section>
+<section class="section container sample-links-section" aria-labelledby="sample-links-title">
+  <div class="section-heading"><p class="eyebrow">Try before you sign up</p><h2 id="sample-links-title">Free TEAS 7 practice questions.</h2><p>Read sample questions with answers and explanations for each section.</p></div>
+  {% include "public/_sample_links.html" %}
 </section>
 <section class="section section--soft"><div class="container split-section">
   <div><p class="eyebrow">A practice ladder for every section</p><h2>Repeat with intention.</h2><p>Each subject has multiple practice tests so you can revisit topics without relying on one fixed attempt. Review explanations, identify a weak subtopic, and return to it with a fresh practice session.</p></div>

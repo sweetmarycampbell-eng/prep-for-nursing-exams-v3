@@ -3,9 +3,9 @@
 {% block content %}
 <section class="hero container">
   <div class="hero-copy">
-    <p class="eyebrow"><span class="eyebrow-mark"></span>Focused exam preparation</p>
-    <h1>Study with clarity.<br><span>Walk in prepared.</span></h1>
-    <p class="hero-lede">Build confidence for nursing entrance exams with structured practice, clear rationales, and a study plan that keeps your next step in view.</p>
+    <p class="eyebrow"><span class="eyebrow-mark"></span>Study with clarity. Walk in prepared.</p>
+    <h1>TEAS 7 and HESI A2<br> <span>practice tests.</span></h1>
+    <p class="hero-lede">Build confidence with nursing entrance exam practice that pairs clear rationales with a study plan that keeps your next step in view.</p>
     <div class="hero-actions">
       <a class="button button--teas" href="{{ url_for('public.teas7') }}">Explore TEAS 7</a>
       <a class="button button--hesi" href="{{ url_for('public.hesi_a2') }}">Explore HESI A2</a>
@@ -56,6 +56,14 @@
     <a href="/register?track=teas7">Create a TEAS 7 account</a>
     <a href="/register?track=hesi_a2">Create a HESI A2 account</a>
   </div>
+</section>
+
+<section class="section container sample-links-section" aria-labelledby="sample-links-title">
+  <div class="section-heading">
+    <p class="eyebrow">Try before you sign up</p>
+    <h2 id="sample-links-title">Free TEAS 7 practice questions with answers.</h2>
+  </div>
+  {% include "public/_sample_links.html" %}
 </section>
 
 <section class="section section--soft" aria-labelledby="how-title">
@@ -118,6 +126,5 @@
 </section>
 {% endblock %}
 {% block page_scripts %}
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
-  <script src="{{ url_for('static', filename='js/hero3d.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/hero3d.js') }}" data-three-src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 {% endblock %}
