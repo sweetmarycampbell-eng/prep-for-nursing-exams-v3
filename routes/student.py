@@ -1947,6 +1947,56 @@ def attempt_report_pdf(attempt_id):
     return response
 
 
+@student.route("/student/outcomes", methods=["GET", "POST"])
+@role_required("student")
+def outcomes():
+    user = _student_user()
+    track, _ = _student_track_state(user)
+    error = None
+    if request.method == "POST":
+        track = request.form.get("track", track)
+        if track not in TRACKS:
+            abort(400)
+        score_raw = request.form.get("official_score", "").strip()
+        score = None
+        try:
+            if score_raw:
+                score = float(score_raw)
+                if not math.isfinite(score) or not 0 <= score <= 100:
+                    raise ValueError
+        except (TypeError, ValueError):
+            flash("Enter a valid official score from 0 to 100.", "error")
+            return redirect(url_for("student.outcomes"))
+        pass_fail = request.form.get("pass_fail", "")
+        if pass_fail not in {"pass", "fail", "pending", ""}:
+            abort(400)
+        test_date = request.form.get("test_date", "").strip()
+        if test_date:
+            try:
+                date.fromisoformat(test_date)
+            except ValueError:
+                flash("Enter a valid test date.", "error")
+                return redirect(url_for("student.outcomes"))
+        consent = int(request.form.get("public_review_consent") == "1")
+        get_db().execute(
+            """INSERT INTO student_outcomes
+               (user_id,track,official_score,pass_fail,test_date,public_review_consent,created_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (user["id"], track, score, pass_fail or None, test_date or None, consent, utcnow()),
+        )
+        get_db().commit()
+        flash("Outcome saved privately. Public review consent does not publish your outcome automatically.", "success")
+        return redirect(url_for("student.outcomes"))
+    rows = get_db().execute(
+        "SELECT * FROM student_outcomes WHERE user_id=? ORDER BY created_at DESC",
+        (user["id"],),
+    ).fetchall()
+    return _render_portal(
+        "student/outcomes.html", "Post-exam outcome", "/student/outcomes",
+        user, track, _student_track_state(user)[1], outcomes=rows, tracks=sorted(TRACKS),
+    )
+
+
 @student.post("/student/reviews")
 @role_required("student")
 def submit_review():

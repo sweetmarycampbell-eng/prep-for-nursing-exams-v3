@@ -32,6 +32,13 @@ CREATE TABLE IF NOT EXISTS users (
  is_active INTEGER NOT NULL DEFAULT 1,
  created_at TEXT NOT NULL,
  last_login_at TEXT,
+ last_active_at TEXT,
+ referral_source TEXT,
+ signup_device_type TEXT,
+ failed_login_count INTEGER NOT NULL DEFAULT 0,
+ locked_until TEXT,
+ recent_login_locations_json TEXT DEFAULT '[]',
+ single_session_kick_count INTEGER NOT NULL DEFAULT 0,
  FOREIGN KEY(referred_by_user_id) REFERENCES users(id),
  UNIQUE(email),
  UNIQUE(referral_code)
@@ -141,6 +148,11 @@ CREATE TABLE IF NOT EXISTS payments (
  access_days INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending'
  CHECK(status IN ('pending','success','failed','refunded')),
  raw_webhook_json TEXT, verified_at TEXT, created_at TEXT NOT NULL,
+ channel TEXT,
+ refund_status TEXT NOT NULL DEFAULT 'none' CHECK(refund_status IN ('none','refund_requested','refunded','disputed')),
+ refund_note TEXT,
+ refunded_at TEXT,
+ refunded_by INTEGER,
  FOREIGN KEY(user_id) REFERENCES users(id), UNIQUE(reference)
 );
 CREATE TABLE IF NOT EXISTS announcements (
@@ -170,9 +182,33 @@ CREATE TABLE IF NOT EXISTS referrals (
  id INTEGER PRIMARY KEY AUTOINCREMENT, referrer_user_id INTEGER NOT NULL,
  referred_user_id INTEGER NOT NULL, bonus_days_awarded INTEGER NOT NULL DEFAULT 0,
  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','rewarded')),
- created_at TEXT NOT NULL,
+ created_at TEXT NOT NULL, rewarded_at TEXT,
  FOREIGN KEY(referrer_user_id) REFERENCES users(id),
  FOREIGN KEY(referred_user_id) REFERENCES users(id), UNIQUE(referred_user_id)
+);
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, actor_user_id INTEGER,
+ action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT,
+ details TEXT, created_at TEXT NOT NULL,
+ FOREIGN KEY(actor_user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS admin_notes (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+ admin_user_id INTEGER NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id),
+ FOREIGN KEY(admin_user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS student_outcomes (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, track TEXT NOT NULL,
+ official_score REAL, pass_fail TEXT CHECK(pass_fail IN ('pass','fail','pending')),
+ test_date TEXT, public_review_consent INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS login_security_events (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+ event_type TEXT NOT NULL, details TEXT, created_at TEXT NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id)
 );
 CREATE TABLE IF NOT EXISTS student_reviews (
  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, track TEXT NOT NULL,
@@ -197,6 +233,17 @@ CREATE TABLE IF NOT EXISTS image_library (
 ADDED_COLUMNS = {
     "questions": (("image_caption", "TEXT"), ("image_alt", "TEXT")),
     "passages": (("image_path", "TEXT"), ("image_caption", "TEXT"), ("image_alt", "TEXT")),
+    "users": (
+        ("last_active_at", "TEXT"), ("referral_source", "TEXT"),
+        ("signup_device_type", "TEXT"), ("failed_login_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("locked_until", "TEXT"), ("recent_login_locations_json", "TEXT DEFAULT '[]'"),
+        ("single_session_kick_count", "INTEGER NOT NULL DEFAULT 0"),
+    ),
+    "referrals": (("rewarded_at", "TEXT"),),
+    "payments": (
+        ("channel", "TEXT"), ("refund_status", "TEXT NOT NULL DEFAULT 'none'"),
+        ("refund_note", "TEXT"), ("refunded_at", "TEXT"), ("refunded_by", "INTEGER"),
+    ),
 }
 
 

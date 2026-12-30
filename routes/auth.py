@@ -99,9 +99,31 @@ def _sign_in(user, token=None):
     token = token or _fresh_session_token()
     now = utcnow()
     db = get_db()
+    previous_token = user["active_session_token"] if "active_session_token" in user.keys() else None
+    kick_count = int(user["single_session_kick_count"] or 0) if "single_session_kick_count" in user.keys() else 0
+    if previous_token and previous_token != token:
+        kick_count += 1
+        db.execute(
+            """INSERT INTO login_security_events
+               (user_id,event_type,details,created_at) VALUES (?,?,?,?)""",
+            (user["id"], "single_session_kick", "Existing session invalidated by a new login", now),
+        )
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+          or request.remote_addr or "")
+    ip_hash = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:12] if ip else ""
+    country = (request.headers.get("CF-IPCountry") or request.headers.get("X-Country-Code") or "")[:8]
+    location = f"{country}:{ip_hash}" if country or ip_hash else ""
+    try:
+        recent = json.loads(user["recent_login_locations_json"] or "[]")
+    except (KeyError, json.JSONDecodeError, TypeError):
+        recent = []
+    if location and location not in recent:
+        recent = (recent + [location])[-5:]
     db.execute(
-        "UPDATE users SET active_session_token=?, last_login_at=? WHERE id=?",
-        (token, now, user["id"]),
+        """UPDATE users SET active_session_token=?, last_login_at=?, last_active_at=?,
+           single_session_kick_count=?, recent_login_locations_json=?,
+           failed_login_count=0, locked_until=NULL WHERE id=?""",
+        (token, now, now, kick_count, json.dumps(recent), user["id"]),
     )
     db.commit()
     session.clear()
@@ -213,6 +235,12 @@ def register():
         full_name = (request.form.get("full_name", "") or "").strip()[:100]
         password = request.form.get("password", "")
         password_confirm = request.form.get("password_confirm", "")
+        referral_source = (request.form.get("referral_source") or "").strip()
+        allowed_sources = {"TikTok", "YouTube", "Google", "Friend referral", "Social media", "Other"}
+        if referral_source not in allowed_sources:
+            referral_source = None
+        ua = (request.headers.get("User-Agent") or "").lower()
+        signup_device_type = "mobile" if any(token in ua for token in ("mobile", "android", "iphone", "ipad")) else "desktop"
         track = _login_track(request.form.get("track", ""))
         ref_code = (request.form.get("ref", "") or "").strip().upper()[:32]
         next_url = safe_exam_next(request.form.get("next", ""))
@@ -248,8 +276,9 @@ def register():
                         """INSERT INTO users
                            (email, password_hash, full_name, role, primary_track,
                             referral_code, referred_by_user_id, active_session_token,
-                            last_login_at, created_at)
-                           VALUES (?, ?, ?, 'student', ?, ?, ?, ?, ?, ?)""",
+                            last_login_at, last_active_at, referral_source,
+                            signup_device_type, created_at)
+                           VALUES (?, ?, ?, 'student', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (
                             email,
                             password_hash,
@@ -259,6 +288,9 @@ def register():
                             referrer["id"] if referrer else None,
                             session_token,
                             now,
+                            now,
+                            referral_source,
+                            signup_device_type,
                             now,
                         ),
                     )
@@ -312,22 +344,47 @@ def login():
         password = request.form.get("password", "")
         next_url = request.form.get("next", "")
         user = get_db().execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-        if (
-            not user
-            or user["is_active"] != 1
+        if not user:
+            error = GENERIC_LOGIN_ERROR
+        if user:
+            try:
+                locked_until = datetime.fromisoformat(user["locked_until"]) if user["locked_until"] else None
+            except (TypeError, ValueError):
+                locked_until = None
+            if locked_until and locked_until.tzinfo is None:
+                locked_until = locked_until.replace(tzinfo=timezone.utc)
+            if locked_until and locked_until > datetime.now(timezone.utc):
+                error = GENERIC_LOGIN_ERROR
+                user = None
+        if user and (
+            not user["is_active"]
             or not _password_matches(password, user["password_hash"])
         ):
+            count = int(user["failed_login_count"] or 0) + 1
+            updates = {"failed_login_count": count}
+            if count >= 10:
+                locked = datetime.now(timezone.utc) + timedelta(minutes=15)
+                get_db().execute(
+                    "UPDATE users SET failed_login_count=?, locked_until=? WHERE id=?",
+                    (count, locked.isoformat(), user["id"]),
+                )
+            else:
+                get_db().execute(
+                    "UPDATE users SET failed_login_count=? WHERE id=?",
+                    (count, user["id"]),
+                )
+            get_db().commit()
             error = GENERIC_LOGIN_ERROR
-        elif user["totp_enabled"]:
-            safe_next = _safe_login_next(next_url)
-            session.clear()
-            session.update(
-                pending_2fa_user_id=user["id"],
-                pending_2fa_at=datetime.now(timezone.utc).isoformat(),
-                pending_2fa_next=safe_next,
-            )
-            return redirect(url_for("auth.login_2fa"))
-        else:
+        elif user and user["is_active"] == 1:
+            if user["totp_enabled"]:
+                safe_next = _safe_login_next(next_url)
+                session.clear()
+                session.update(
+                    pending_2fa_user_id=user["id"],
+                    pending_2fa_at=datetime.now(timezone.utc).isoformat(),
+                    pending_2fa_next=safe_next,
+                )
+                return redirect(url_for("auth.login_2fa"))
             _sign_in(user)
             return redirect(_role_destination(user["role"], next_url, user))
     return _auth_page(

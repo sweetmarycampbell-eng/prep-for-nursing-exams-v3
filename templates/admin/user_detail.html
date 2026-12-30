@@ -1,11 +1,80 @@
-{% extends "portal.html" %}{% block portal_content %}
-<section class="portal-content-card"><div class="admin-section-heading"><div><p class="portal-kicker">Account profile</p><h2>{{ user.full_name or user.email }}</h2><p>{{ user.email }} · {{ user.role|title }}</p></div><a class="button button--outline" href="{{ url_for('admin.users_list') }}">Back to users</a></div>
-<div class="admin-kpi-grid">
-<article class="admin-kpi-card"><p class="portal-kicker">Account</p><strong>{{ 'Active' if user.is_active else 'Inactive' }}</strong><p>Created {{ user.created_at }}</p><form method="post" action="{{ url_for('admin.user_active_toggle',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="is_active" value="{{ 0 if user.is_active else 1 }}"><button class="button button--outline" type="submit">{{ 'Deactivate' if user.is_active else 'Reactivate' }}</button></form></article>
-<article class="admin-kpi-card"><p class="portal-kicker">Study goals</p><p>Track: {{ user.primary_track or 'Not selected' }}</p><p>Target exam: {{ user.target_exam_date or 'Not set' }}</p><p>Target score: {{ user.target_score_pct if user.target_score_pct is not none else 'Not set' }}</p><p>HESI subjects: {{ goal_subjects|join(', ') if goal_subjects else 'Not selected' }}</p></article>
-<article class="admin-kpi-card"><p class="portal-kicker">Track access</p><p>Plan: {{ user.plan_tier }}{% if user.access_expires_at %} · Expires {{ user.access_expires_at }}{% endif %}</p>{% for item in access %}<p>{{ item.track if item is mapping else item }}{% if item is mapping %} · {{ item.expires_at }}{% endif %}</p>{% else %}<p>No manual grants.</p>{% endfor %}</article>
-</div>
-<h3>Manual track access</h3><div class="admin-track-tables">{% for track in tracks %}<form class="portal-form admin-access-form" method="post" action="{{ url_for('admin.user_track_access',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="track" value="{{ track }}"><strong>{{ track }}</strong><label>Expiry date<input class="text-input" type="date" name="expires_at"></label><button class="button button--small button--teas" name="action" value="grant">Grant</button><button class="button button--small button--outline" name="action" value="revoke">Revoke</button></form>{% endfor %}</div>
-<h3>Reset password</h3><form class="admin-inline-form" method="post" action="{{ url_for('admin.user_password_reset',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>New password <span class="portal-muted">(8+ characters; staff 12+)</span><input class="text-input" name="password" type="password" minlength="{{ 12 if user.role in ['admin','examiner'] else 8 }}" required></label><button class="button button--outline">Reset password</button></form>
-<h3>Recent exam attempts</h3><div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Exam</th><th>Track</th><th>Status</th><th>Score</th><th>Started</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.title }}</td><td>{{ attempt.track }}</td><td>{{ attempt.status }}</td><td>{{ attempt.score_pct if attempt.score_pct is not none else '—' }}</td><td>{{ attempt.started_at }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No exam attempts recorded.</td></tr>{% endfor %}</tbody></table></div>
-</section>{% endblock %}
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading">
+    <div><p class="portal-kicker">Student operations</p><h2>{{ user.full_name or user.email }}</h2><p>{{ user.email }} · {{ user.role|title }}</p></div>
+    <a class="button button--outline" href="{{ url_for('admin.users_list') }}">Back to users</a>
+  </div>
+
+  <div class="admin-kpi-grid">
+    <article class="admin-kpi-card"><p class="portal-kicker">Account</p><strong>{{ 'Active' if user.is_active else 'Inactive' }}</strong><p>Signed up {{ user.created_at }}</p><p>Last login {{ user.last_login_at or 'Never' }}</p><p>Last active {{ user.last_active_at or 'Never' }}</p><p>Device {{ user.signup_device_type or 'Unknown' }}</p></article>
+    <article class="admin-kpi-card"><p class="portal-kicker">Study goals</p><p>Track: {{ user.primary_track or 'Not selected' }}</p><p>Target exam: {{ user.target_exam_date or 'Not set' }}</p><p>Target score: {{ user.target_score_pct if user.target_score_pct is not none else 'Not set' }}</p><p>HESI subjects: {{ goal_subjects|join(', ') if goal_subjects else 'Not selected' }}</p></article>
+    <article class="admin-kpi-card"><p class="portal-kicker">Readiness &amp; review</p><strong>{{ readiness.numeric_estimate if readiness.numeric_estimate is not none else '—' }}{% if readiness.numeric_estimate is not none %}%{% endif %}</strong><p>{{ readiness.band }}</p><p>{{ missed_due }} due today · {{ missed_total }} missed total</p></article>
+    <article class="admin-kpi-card"><p class="portal-kicker">Active track access</p><p>Plan: {{ user.plan_tier }}{% if user.access_expires_at %} · expires {{ user.access_expires_at }}{% endif %}</p>{% for item in access %}<p>{{ item.track if item is mapping else item }}{% if item is mapping %} · started {{ item.granted_at or '—' }} · expires {{ item.expires_at or 'No expiry' }}{% endif %}</p>{% else %}<p>No active manual grants.</p>{% endfor %}</article>
+    <article class="admin-kpi-card"><p class="portal-kicker">2FA &amp; attribution</p><p>2FA: <strong>{{ 'On' if user.totp_enabled else 'Off' }}</strong></p><p>Referral source: {{ user.referral_source or 'Not provided' }}</p>{% if first_free_before_paid is not none %}<p>{{ 'First free sample completed before buying' if first_free_before_paid else 'No free-sample completion before first purchase' }}</p>{% endif %}</article>
+  </div>
+
+  <h3>Track access</h3>
+  <div class="admin-track-tables">
+    {% for track in tracks %}
+    <form class="portal-form admin-access-form" method="post" action="{{ url_for('admin.user_track_access',user_id=user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="track" value="{{ track }}">
+      <strong>{{ track }}</strong>
+      <label>Reason note<textarea class="text-input" name="reason" maxlength="500" required></textarea></label>
+      <input type="hidden" name="days" value="7">
+      <button class="button button--small button--teas" name="action" value="extend" type="submit" onclick="this.form.elements.days.value='7'">+7 days</button>
+      <button class="button button--small button--teas" name="action" value="extend" type="submit" onclick="this.form.elements.days.value='30'">+30 days</button>
+      <button class="button button--small button--outline" name="action" value="revoke" type="submit">Revoke</button>
+    </form>
+    {% endfor %}
+  </div>
+
+  <h3>Account controls</h3>
+  <div class="admin-track-tables">
+    <form method="post" action="{{ url_for('admin.user_active_toggle',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="is_active" value="{{ 0 if user.is_active else 1 }}"><label>Reason<textarea class="text-input" name="reason" maxlength="500" required></textarea></label><button class="button button--outline">{{ 'Suspend' if user.is_active else 'Reactivate' }}</button></form>
+    <form method="post" action="{{ url_for('admin.user_force_logout',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Reason<textarea class="text-input" name="reason" maxlength="500" required></textarea></label><button class="button button--outline">Force log out</button></form>
+  </div>
+
+  <h3>Security &amp; sharing signals</h3>
+  <div class="admin-kpi-grid">
+    <article class="admin-kpi-card"><p>Single-session kicks (30 days)</p><strong>{{ kick_count }}</strong></article>
+    <article class="admin-kpi-card"><p>Failed login lockout</p><strong>{{ user.failed_login_count or 0 }}</strong><p>Locked until {{ user.locked_until or 'Not locked' }}</p></article>
+    <article class="admin-kpi-card"><p>Recent compact login locations</p>{% for location in recent_locations %}<small>{{ location }}</small>{% else %}<p>None recorded</p>{% endfor %}</article>
+  </div>
+
+  <h3>Completed &amp; recent attempts</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Exam</th><th>Track</th><th>Status</th><th>Score</th><th>Started</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ attempt.title }}</td><td>{{ attempt.track }}</td><td>{{ attempt.status }}</td><td>{{ attempt.score_pct if attempt.score_pct is not none else '—' }}</td><td>{{ attempt.started_at }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No exam attempts recorded.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Abandoned / in-progress attempts</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Exam</th><th>Mode</th><th>Started</th><th>Last activity</th><th>Last saved</th></tr></thead><tbody>{% for attempt in abandoned %}<tr><td>{{ attempt.title }}</td><td>{{ attempt.mode }}</td><td>{{ attempt.started_at }}</td><td>{{ attempt.last_activity_at }}</td><td>{{ attempt.last_question_number or 0 }} / {{ attempt.total_questions }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No in-progress attempts.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Payment &amp; refund trail</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Reference</th><th>Channel</th><th>Track / plan</th><th>Amount</th><th>Status</th><th>Created</th><th>Marker</th></tr></thead><tbody>{% for payment in payments %}<tr><td>{{ payment.reference }}</td><td>{{ payment.channel or payment.provider or '—' }}</td><td>{{ payment.track }} / {{ payment.plan_name or '—' }}</td><td>{{ payment.currency }} {{ '%.2f'|format(payment.amount_minor / 100) }}</td><td>{{ payment.status }}</td><td>{{ payment.created_at }}</td><td><form method="post" action="{{ url_for('admin.payment_marker',user_id=user.id,payment_id=payment.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="text-input" name="refund_status"><option value="none" {% if payment.refund_status=='none' %}selected{% endif %}>None</option><option value="refund_requested" {% if payment.refund_status=='refund_requested' %}selected{% endif %}>Refund requested</option><option value="refunded" {% if payment.refund_status=='refunded' %}selected{% endif %}>Refunded</option><option value="disputed" {% if payment.refund_status=='disputed' %}selected{% endif %}>Disputed</option></select><input class="text-input" name="refund_note" value="{{ payment.refund_note or '' }}" maxlength="5000" placeholder="Marker note"><button class="button button--small button--outline">Save</button></form></td></tr>{% else %}<tr><td colspan="7" class="admin-empty-note">No payments recorded.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Referral &amp; bonus ledger</h3>
+  <p>Referral code: <strong>{{ user.referral_code or '—' }}</strong></p>
+  {% if inviter %}<p>Invited by <a class="admin-table-link" href="{{ url_for('admin.user_detail',user_id=inviter.id) }}">{{ inviter.full_name or inviter.email }}</a></p>{% else %}<p>No inviter recorded.</p>{% endif %}
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Invited student</th><th>Status</th><th>Bonus</th><th>Extended</th></tr></thead><tbody>{% for invite in invited %}<tr><td><a class="admin-table-link" href="{{ url_for('admin.user_detail',user_id=invite.id) }}">{{ invite.full_name or invite.email }}</a></td><td>{{ invite.status }}</td><td>{{ invite.bonus_days_awarded or 0 }} days</td><td>{{ invite.rewarded_at or 'Not yet' }}</td></tr>{% else %}<tr><td colspan="4" class="admin-empty-note">No invited students.</td></tr>{% endfor %}</tbody></table></div>
+  {% if referral_row %}<p>Paid referral reward status: {{ referral_row.status }} · {{ referral_row.bonus_days_awarded }} days{% if referral_row.rewarded_at %} · {{ referral_row.rewarded_at }}{% endif %}</p>{% endif %}
+
+  <h3>Post-exam outcomes</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Track</th><th>Official score</th><th>Result</th><th>Test date</th><th>Public consent</th></tr></thead><tbody>{% for outcome in outcomes %}<tr><td>{{ outcome.track }}</td><td>{{ outcome.official_score if outcome.official_score is not none else '—' }}</td><td>{{ outcome.pass_fail or '—' }}</td><td>{{ outcome.test_date or '—' }}</td><td>{{ 'Consented' if outcome.public_review_consent else 'Private' }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No voluntary outcome submitted.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Linked QA flags &amp; support</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Type</th><th>Item</th><th>Status</th><th>Created</th><th>Queue</th></tr></thead><tbody>
+    {% for flag in flags %}<tr><td>QA flag</td><td>{{ flag.reason or 'Question issue' }}</td><td><span class="student-badge">{{ flag.status }}</span></td><td>{{ flag.created_at }}</td><td><a class="admin-table-link" href="{{ url_for('admin.flags_list') }}?q={{ flag.question_id }}">View question / flag</a></td></tr>{% endfor %}
+    {% for message in support %}<tr><td>Support</td><td>{{ message.subject or 'Support message' }}</td><td><span class="student-badge">{{ message.status }}</span></td><td>{{ message.created_at }}</td><td><a class="admin-table-link" href="{{ url_for('admin.support_inbox') }}">View support inbox</a></td></tr>{% endfor %}
+    {% if not flags and not support %}<tr><td colspan="5" class="admin-empty-note">No linked QA flags or support messages.</td></tr>{% endif %}
+  </tbody></table></div>
+
+  <h3>Internal admin notes</h3>
+  <form class="portal-form" method="post" action="{{ url_for('admin.user_add_note',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>New internal note<textarea class="text-input" name="note" maxlength="5000" required></textarea></label><button class="button button--outline">Add note</button></form>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Author</th><th>Note</th><th>Time</th></tr></thead><tbody>{% for note in notes %}<tr><td>{{ note.full_name or note.email }}</td><td>{{ note.note }}</td><td>{{ note.created_at }}</td>{% else %}<tr><td colspan="3" class="admin-empty-note">No internal notes.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Compact audit trail</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Actor</th><th>Action</th><th>Details</th><th>Time</th></tr></thead><tbody>{% for entry in compact_audit %}<tr><td>{{ entry.full_name or entry.email or 'System' }}</td><td>{{ entry.action }}</td><td>{{ entry.details }}</td><td>{{ entry.created_at }}</td></tr>{% else %}<tr><td colspan="4" class="admin-empty-note">No audit entries.</td></tr>{% endfor %}</tbody></table></div>
+
+  <h3>Reset password</h3>
+  <form class="admin-inline-form" method="post" action="{{ url_for('admin.user_password_reset',user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>New password <span class="portal-muted">(8+ characters; staff 12+)</span><input class="text-input" name="password" type="password" minlength="{{ 12 if user.role in ['admin','examiner'] else 8 }}" required></label><button class="button button--outline">Reset password</button></form>
+</section>
+{% endblock %}

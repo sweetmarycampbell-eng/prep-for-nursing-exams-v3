@@ -1,0 +1,9 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <div class="admin-section-heading"><div><p class="portal-kicker">Accountability</p><h2>Admin audit log</h2></div></div>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>
+  {% for row in rows %}<tr><td>{{ row.created_at }}</td><td>{{ row.full_name or row.email or 'System' }}</td><td>{{ row.action }}</td><td>{{ row.target_type }} {{ row.target_id }}</td><td>{{ row.details }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No audit entries.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

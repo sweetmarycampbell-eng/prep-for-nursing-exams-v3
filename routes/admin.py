@@ -8,7 +8,7 @@ import shutil
 import sqlite3
 import tempfile
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -30,7 +30,12 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 import config
-from analytics import get_question_distractors, get_question_psychometrics, get_revenue_and_funnel
+from analytics import (
+    get_question_distractors,
+    get_question_psychometrics,
+    get_revenue_and_funnel,
+    get_student_analytics,
+)
 from db import get_db, utcnow
 import question_images
 from security import (
@@ -112,6 +117,15 @@ def _render_portal(template, title, path, **context):
         current_user=_current_user(),
         page_heading=title,
         **context,
+    )
+
+
+def _audit(db, action, target_type, target_id, details):
+    db.execute(
+        """INSERT INTO admin_audit_log
+           (actor_user_id,action,target_type,target_id,details,created_at)
+           VALUES (?,?,?,?,?,?)""",
+        (session.get("user_id"), action, target_type, str(target_id), json.dumps(details, ensure_ascii=False), utcnow()),
     )
 
 
@@ -1013,6 +1027,7 @@ def question_status(question_id):
         "UPDATE questions SET qa_status=?,updated_at=? WHERE id=?",
         (status, utcnow(), question_id),
     )
+    _audit(db, "question_status_change", "question", question_id, {"qa_status": status})
     db.commit()
     flash(f"Question status set to {status}.", "success")
     return redirect(request.referrer if is_safe_url(request.referrer) else url_for("admin.questions_list"))
@@ -1055,6 +1070,8 @@ def questions_bulk():
                 f"UPDATE questions SET qa_status=?,updated_at=? WHERE id IN ({placeholders})",
                 [status, utcnow(), *selected],
             )
+            for question_id in selected:
+                _audit(db, "question_status_change", "question", question_id, {"qa_status": status})
             flash(f"Updated {len(selected)} question status(es).", "success")
         elif action == "edit":
             difficulty = request.form.get("difficulty", "")
@@ -1447,6 +1464,9 @@ def _save_question(question_id=None):
                     index,
                 ),
             )
+        if existing:
+            _audit(db, "question_answer_key_or_status_change", "question", question_id,
+                   {"qa_status": payload["qa_status"], "correct_answer": payload["correct"]})
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
@@ -2689,12 +2709,27 @@ def flashcard_delete(flashcard_id):
     return redirect(url_for("admin.resources_list"))
 
 
+@admin.get("/admin/audit")
+@role_required("admin")
+def audit_log():
+    rows = get_db().execute(
+        """SELECT l.id,l.action,l.target_type,l.target_id,l.details,l.created_at,
+                  u.full_name,u.email
+           FROM admin_audit_log l LEFT JOIN users u ON u.id=l.actor_user_id
+           ORDER BY l.created_at DESC,l.id DESC LIMIT 500"""
+    ).fetchall()
+    return _render_portal(
+        "admin/audit.html", "Admin audit log", "/admin/audit", rows=rows,
+    )
+
+
 @admin.get("/admin/users")
 @role_required("admin")
 def users_list():
     keyword = request.args.get("q", "").strip()[:100]
     role = request.args.get("role", "")
     active = request.args.get("active", "")
+    filter_name = request.args.get("filter", "")
     clauses, params = [], []
     if keyword:
         clauses.append("(email LIKE ? OR full_name LIKE ?)")
@@ -2709,16 +2744,37 @@ def users_list():
         params.append(int(active))
     else:
         active = ""
+    now = datetime.now(timezone.utc)
+    if filter_name == "free":
+        clauses.append("plan_tier='free'")
+    elif filter_name == "paid":
+        clauses.append("plan_tier='paid'")
+    elif filter_name == "expiring":
+        clauses.append("plan_tier='paid' AND access_expires_at IS NOT NULL")
+        clauses.append("access_expires_at <= ?")
+        params.append((now + timedelta(days=7)).isoformat())
+    elif filter_name == "inactive":
+        clauses.append("(last_active_at IS NULL OR last_active_at <= ?)")
+        params.append((now - timedelta(days=14)).isoformat())
+    elif filter_name == "exam_month":
+        clauses.append("target_exam_date >= ? AND target_exam_date < ?")
+        params.append(now.replace(day=1).date().isoformat())
+        next_month = (now.replace(day=28) + timedelta(days=4)).replace(day=1)
+        params.append(next_month.date().isoformat())
+    else:
+        filter_name = ""
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     users = get_db().execute(
         f"""SELECT id,email,full_name,role,primary_track,plan_tier,access_expires_at,
-                   is_active,created_at,last_login_at FROM users{where}
+                   is_active,created_at,last_login_at,last_active_at,referral_source,
+                   signup_device_type FROM users{where}
             ORDER BY created_at DESC,id DESC LIMIT 200""",
         params,
     ).fetchall()
     return _render_portal(
         "admin/users.html", "Users & students", "/admin/users",
         users=users, keyword=keyword, selected_role=role, active=active,
+        selected_filter=filter_name,
     )
 
 
@@ -2726,29 +2782,130 @@ def users_list():
 @role_required("admin")
 def user_detail(user_id):
     db = get_db()
-    user = db.execute(
-        """SELECT id,email,full_name,role,primary_track,active_track_access_json,
-                  plan_tier,access_expires_at,target_exam_date,target_score_pct,
-                  hesi_selected_subjects_json,is_active,created_at,last_login_at
-           FROM users WHERE id=?""",
-        (user_id,),
-    ).fetchone()
+    user = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
     if not user:
         abort(404)
     try:
         access = json.loads(user["active_track_access_json"] or "[]")
         goals_subjects = json.loads(user["hesi_selected_subjects_json"] or "[]")
+        recent_locations = json.loads(user["recent_login_locations_json"] or "[]")
     except json.JSONDecodeError:
         abort(500)
+    if not isinstance(access, list):
+        access = []
+    if not isinstance(goals_subjects, list):
+        goals_subjects = []
+    if not isinstance(recent_locations, list):
+        recent_locations = []
     attempts = db.execute(
         """SELECT ea.id,ea.status,ea.track,ea.started_at,ea.submitted_at,ea.score_pct,e.title
            FROM exam_attempts ea JOIN exams e ON e.id=ea.exam_id
            WHERE ea.user_id=? ORDER BY ea.started_at DESC LIMIT 50""",
         (user_id,),
     ).fetchall()
+    abandoned = db.execute(
+        """SELECT ea.id,ea.started_at,e.title,ea.mode,ea.total_questions,
+                  COALESCE(MAX(sa.answered_at),ea.started_at) AS last_activity_at,
+                  MAX(eq.question_order) AS last_question_number
+           FROM exam_attempts ea
+           JOIN exams e ON e.id=ea.exam_id
+           LEFT JOIN student_answers sa ON sa.attempt_id=ea.id
+           LEFT JOIN exam_questions eq ON eq.exam_id=ea.exam_id AND eq.question_id=sa.question_id
+           WHERE ea.user_id=? AND ea.status='in_progress'
+           GROUP BY ea.id ORDER BY ea.started_at DESC""",
+        (user_id,),
+    ).fetchall()
+    missed_due = db.execute(
+        """SELECT COUNT(*) AS count FROM missed_queue
+           WHERE user_id=? AND is_mastered=0
+             AND (next_review_at IS NULL OR next_review_at <= ?)""",
+        (user_id, utcnow()),
+    ).fetchone()["count"]
+    missed_total = db.execute(
+        "SELECT COUNT(*) AS count FROM missed_queue WHERE user_id=?",
+        (user_id,),
+    ).fetchone()["count"]
+    payments = db.execute(
+        """SELECT id,reference,channel,provider,track,plan_name,amount_minor,currency,
+                  access_days,status,created_at,refund_status,refund_note
+           FROM payments WHERE user_id=? ORDER BY created_at DESC,id DESC""",
+        (user_id,),
+    ).fetchall()
+    notes = db.execute(
+        """SELECT n.id,n.note,n.created_at,u.full_name,u.email
+           FROM admin_notes n JOIN users u ON u.id=n.admin_user_id
+           WHERE n.user_id=? ORDER BY n.created_at DESC,n.id DESC""",
+        (user_id,),
+    ).fetchall()
+    compact_audit = db.execute(
+        """SELECT l.id,l.action,l.details,l.created_at,u.full_name,u.email
+           FROM admin_audit_log l LEFT JOIN users u ON u.id=l.actor_user_id
+           WHERE l.target_type='user' AND l.target_id=? ORDER BY l.created_at DESC LIMIT 20""",
+        (str(user_id),),
+    ).fetchall()
+    flags = db.execute(
+        """SELECT f.id,f.question_id,f.status,f.reason,f.created_at,f.reported_by,
+                  ea.user_id AS attempt_user_id
+           FROM question_flags f LEFT JOIN exam_attempts ea ON ea.id=f.attempt_id
+           WHERE f.reported_by=? OR ea.user_id=? ORDER BY f.created_at DESC""",
+        (user_id, user_id),
+    ).fetchall()
+    support = db.execute(
+        "SELECT * FROM support_messages WHERE lower(email)=lower(?) ORDER BY created_at DESC",
+        (user["email"],),
+    ).fetchall()
+    inviter = db.execute(
+        "SELECT id,full_name,email,referral_code FROM users WHERE id=?",
+        (user["referred_by_user_id"],),
+    ).fetchone() if user["referred_by_user_id"] else None
+    invited = db.execute(
+        """SELECT u.id,u.full_name,u.email,u.created_at,r.status,r.bonus_days_awarded,r.rewarded_at
+           FROM referrals r JOIN users u ON u.id=r.referred_user_id
+           WHERE r.referrer_user_id=? ORDER BY r.created_at DESC""",
+        (user_id,),
+    ).fetchall()
+    referral_row = db.execute(
+        "SELECT * FROM referrals WHERE referred_user_id=?",
+        (user_id,),
+    ).fetchone()
+    outcomes = db.execute(
+        "SELECT * FROM student_outcomes WHERE user_id=? ORDER BY created_at DESC",
+        (user_id,),
+    ).fetchall()
+    readiness = {"numeric_estimate": None, "band": "Insufficient Data"}
+    track = user["primary_track"] or "teas7"
+    try:
+        readiness = get_student_analytics(db, user_id, track)["readiness"]
+    except Exception:
+        readiness = {"numeric_estimate": None, "band": "Insufficient Data"}
+    first_free_before_paid = None
+    if user["plan_tier"] == "paid":
+        first_paid = db.execute(
+            "SELECT created_at FROM payments WHERE user_id=? AND status='success' ORDER BY created_at,id LIMIT 1",
+            (user_id,),
+        ).fetchone()
+        if first_paid:
+            first_free = db.execute(
+                """SELECT ea.submitted_at FROM exam_attempts ea
+                   JOIN exams e ON e.id=ea.exam_id
+                   WHERE ea.user_id=? AND ea.status IN ('submitted','expired')
+                     AND e.is_free=1 AND ea.submitted_at IS NOT NULL
+                     AND ea.submitted_at < ? ORDER BY ea.submitted_at LIMIT 1""",
+                (user_id, first_paid["created_at"]),
+            ).fetchone()
+            first_free_before_paid = bool(first_free)
+    try:
+        kick_count = int(user["single_session_kick_count"] or 0)
+    except (TypeError, ValueError):
+        kick_count = 0
     return _render_portal(
         "admin/user_detail.html", "Student profile", f"/admin/users/{user_id}",
         user=user, access=access, goal_subjects=goals_subjects, attempts=attempts,
+        abandoned=abandoned, missed_due=missed_due, missed_total=missed_total,
+        readiness=readiness, payments=payments, notes=notes, compact_audit=compact_audit,
+        flags=flags, support=support, inviter=inviter, invited=invited,
+        referral_row=referral_row, outcomes=outcomes, recent_locations=recent_locations,
+        kick_count=kick_count, first_free_before_paid=first_free_before_paid,
         tracks=sorted(TRACKS),
     )
 
@@ -2759,6 +2916,7 @@ def user_active_toggle(user_id):
     value = request.form.get("is_active")
     if value not in {"0", "1"}:
         abort(400)
+    reason = request.form.get("reason", "").strip()[:500]
     db = get_db()
     cursor = db.execute(
         """UPDATE users SET is_active=?,active_session_token=CASE WHEN ?=0
@@ -2767,8 +2925,77 @@ def user_active_toggle(user_id):
     )
     if not cursor.rowcount:
         abort(404)
+    _audit(db, "reactivate" if value == "1" else "suspend", "user", user_id, {"reason": reason})
     db.commit()
     flash("User access updated.", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@admin.post("/admin/users/<int:user_id>/force-logout")
+@admin.post("/admin/users/<int:user_id>/force_logout")
+@role_required("admin")
+def user_force_logout(user_id):
+    db = get_db()
+    user = db.execute("SELECT id FROM users WHERE id=?", (user_id,)).fetchone()
+    if not user:
+        abort(404)
+    reason = request.form.get("reason", "").strip()[:500] or "Admin force logout"
+    db.execute("UPDATE users SET active_session_token=NULL WHERE id=?", (user_id,))
+    db.execute(
+        """INSERT INTO login_security_events
+           (user_id,event_type,details,created_at) VALUES (?,?,?,?)""",
+        (user_id, "admin_force_logout", reason, utcnow()),
+    )
+    _audit(db, "force_logout", "user", user_id, {"reason": reason})
+    db.commit()
+    flash("The user's active session was invalidated.", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@admin.post("/admin/users/<int:user_id>/notes")
+@role_required("admin")
+def user_add_note(user_id):
+    note = request.form.get("note", "").strip()[:5000]
+    if not note:
+        flash("Enter an internal note.", "error")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    db = get_db()
+    if not db.execute("SELECT id FROM users WHERE id=?", (user_id,)).fetchone():
+        abort(404)
+    db.execute(
+        "INSERT INTO admin_notes(user_id,admin_user_id,note,created_at) VALUES (?,?,?,?)",
+        (user_id, session["user_id"], note, utcnow()),
+    )
+    _audit(db, "add_admin_note", "user", user_id, {"note_length": len(note)})
+    db.commit()
+    flash("Internal note added.", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@admin.post("/admin/users/<int:user_id>/payments/<int:payment_id>/marker")
+@role_required("admin")
+def payment_marker(user_id, payment_id):
+    status = request.form.get("refund_status", "")
+    if status not in {"none", "refund_requested", "refunded", "disputed"}:
+        abort(400)
+    note = request.form.get("refund_note", "").strip()[:5000]
+    db = get_db()
+    row = db.execute(
+        "SELECT id,status FROM payments WHERE id=? AND user_id=?",
+        (payment_id, user_id),
+    ).fetchone()
+    if not row:
+        abort(404)
+    db.execute(
+        """UPDATE payments SET refund_status=?,refund_note=?,refunded_at=?,
+           refunded_by=? WHERE id=?""",
+        (status, note, utcnow() if status in {"refunded", "refund_requested", "disputed"} else None,
+         session["user_id"], payment_id),
+    )
+    _audit(db, f"payment_{status}", "payment", payment_id,
+           {"user_id": user_id, "status": status, "note": note})
+    db.commit()
+    flash("Payment marker updated.", "success")
     return redirect(url_for("admin.user_detail", user_id=user_id))
 
 
@@ -2776,9 +3003,7 @@ def user_active_toggle(user_id):
 @role_required("admin")
 def user_track_access(user_id):
     db = get_db()
-    user = db.execute(
-        "SELECT id,active_track_access_json FROM users WHERE id=?", (user_id,)
-    ).fetchone()
+    user = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
     if not user:
         abort(404)
     try:
@@ -2789,8 +3014,49 @@ def user_track_access(user_id):
         abort(500)
     track = request.form.get("track", "")
     action = request.form.get("action", "")
-    if track not in TRACKS or action not in {"grant", "revoke"}:
+    reason = request.form.get("reason", "").strip()[:500]
+    if track not in TRACKS or action not in {"grant", "revoke", "extend"}:
         abort(400)
+    reason_was_submitted = "reason" in request.form
+    if action in {"extend", "revoke"} and reason_was_submitted and not reason:
+        flash("A short reason is required.", "error")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    if action == "extend":
+        days = int(request.form.get("days", "0"))
+        if days not in {7, 30}:
+            abort(400)
+        now = datetime.now(timezone.utc)
+        existing = None
+        for item in access:
+            if isinstance(item, dict) and item.get("track") == track:
+                try:
+                    existing = datetime.fromisoformat(item["expires_at"])
+                    if existing.tzinfo is None:
+                        existing = existing.replace(tzinfo=timezone.utc)
+                except (KeyError, TypeError, ValueError):
+                    existing = None
+                break
+        expires = max(now, existing or now) + timedelta(days=days)
+        access = [
+            item for item in access
+            if not (isinstance(item, dict) and item.get("track") == track)
+            and item != track
+        ]
+        access.append({
+            "track": track,
+            "expires_at": expires.isoformat(),
+            "granted_by": session["user_id"],
+            "granted_at": utcnow(),
+        })
+        db.execute(
+            "UPDATE users SET active_track_access_json=?,plan_tier='paid' WHERE id=?",
+            (json.dumps(access, ensure_ascii=False), user_id),
+        )
+        _audit(db, f"extend_{days}_days", "user", user_id,
+               {"track": track, "days": days, "reason": reason})
+        db.commit()
+        flash(f"{track} access extended by {days} days.", "success")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
     access = [
         item for item in access
         if not (isinstance(item, dict) and item.get("track") == track)
@@ -2811,6 +3077,10 @@ def user_track_access(user_id):
             "granted_by": session["user_id"],
             "granted_at": utcnow(),
         })
+        _audit(db, "manual_unlock", "user", user_id,
+               {"track": track, "expires_at": expires.isoformat(), "reason": reason})
+    else:
+        _audit(db, "revoke_access", "user", user_id, {"track": track, "reason": reason})
     db.execute(
         "UPDATE users SET active_track_access_json=? WHERE id=?",
         (json.dumps(access, ensure_ascii=False), user_id),
@@ -2876,6 +3146,7 @@ def user_password_reset(user_id):
         "UPDATE users SET password_hash=?,active_session_token=NULL WHERE id=?",
         (bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), user_id),
     )
+    _audit(db, "admin_password_reset", "user", user_id, {"sessions_invalidated": True})
     db.commit()
     flash("Password reset; existing sessions have been invalidated.", "success")
     return redirect(url_for("admin.user_detail", user_id=user_id))

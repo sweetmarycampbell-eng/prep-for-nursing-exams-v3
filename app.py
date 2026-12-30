@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 
 from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -88,6 +89,26 @@ def create_app(test_config=None):
             return None
         if not validate_single_session(get_db, session["user_id"], session.get("session_token")):
             session.clear()
+            return None
+        user = get_db().execute(
+            "SELECT role,last_active_at FROM users WHERE id=?",
+            (session["user_id"],),
+        ).fetchone()
+        if user and user["role"] == "student":
+            now = datetime.now(timezone.utc)
+            previous = None
+            try:
+                previous = datetime.fromisoformat(user["last_active_at"]) if user["last_active_at"] else None
+            except (TypeError, ValueError):
+                previous = None
+            if previous and previous.tzinfo is None:
+                previous = previous.replace(tzinfo=timezone.utc)
+            if not previous or (now - previous).total_seconds() >= 300:
+                get_db().execute(
+                    "UPDATE users SET last_active_at=? WHERE id=?",
+                    (now.isoformat(), session["user_id"]),
+                )
+                get_db().commit()
         return None
 
     @app.get("/healthz")

@@ -62,6 +62,7 @@
         <a href="{{ url_for('admin.flags_list') }}" {% if request.path.startswith('/admin/flags') %}aria-current="page"{% endif %}>QA flags</a>
         <a href="{{ url_for('admin.resources_list') }}" {% if request.path.startswith('/admin/resources') %}aria-current="page"{% endif %}>Study resources</a>
         <a href="{{ url_for('admin.users_list') }}" {% if request.path.startswith('/admin/users') %}aria-current="page"{% endif %}>Users &amp; students</a>
+        <a href="{{ url_for('admin.audit_log') }}" {% if request.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>Audit log</a>
         <a href="{{ url_for('admin.support_inbox') }}" {% if request.path.startswith('/admin/support') %}aria-current="page"{% endif %}>Support inbox</a>
         <a href="{{ url_for('admin.reviews_moderation') }}" {% if request.path.startswith('/admin/reviews') %}aria-current="page"{% endif %}>Review moderation</a>
         <a href="{{ url_for('admin.announcements_list') }}" {% if request.path.startswith('/admin/announcements') %}aria-current="page"{% endif %}>Announcements</a>
@@ -84,6 +85,7 @@
         <a href="{{ url_for('student.analytics') }}" {% if request.path.startswith('/student/analytics') %}aria-current="page"{% endif %}>Analytics</a>
         <a href="{{ url_for('student.referrals') }}" {% if request.path == '/student/referrals' %}aria-current="page"{% endif %}>Referrals</a>
         <a href="{{ url_for('payments.student_billing') }}" {% if request.path.startswith('/student/billing') %}aria-current="page"{% endif %}>Billing</a>
+        <a href="{{ url_for('student.outcomes') }}" {% if request.path.startswith('/student/outcomes') %}aria-current="page"{% endif %}>Post-exam outcome</a>
         <a href="{{ url_for('student.settings') }}" {% if request.path == '/student/settings' %}aria-current="page"{% endif %}>Goal &amp; Subjects</a>
       {% endif %}
       <a href="{{ url_for('auth.password') }}" {% if request.path == '/account/password' %}aria-current="page"{% endif %}>Change password</a>

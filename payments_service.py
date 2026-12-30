@@ -8,6 +8,7 @@ from urllib.parse import quote, urlparse
 import requests
 
 import config
+from db import utcnow
 
 
 class PaymentServiceError(Exception):
@@ -255,10 +256,13 @@ def fulfill_payment(conn, reference, verified_payload, raw_webhook_json=None):
         encoded_webhook = raw_webhook_json
         if isinstance(encoded_webhook, (dict, list)):
             encoded_webhook = json.dumps(encoded_webhook, ensure_ascii=False)
+        channel = verified_payload.get("channel")
+        if not channel and isinstance(verified_payload.get("data"), dict):
+            channel = verified_payload["data"].get("channel")
         conn.execute(
-            """UPDATE payments SET status='success',verified_at=?,raw_webhook_json=?
+            """UPDATE payments SET status='success',verified_at=?,raw_webhook_json=?,channel=COALESCE(channel,?)
                WHERE id=? AND status='pending'""",
-            (now, encoded_webhook, payment["id"]),
+            (now, encoded_webhook, channel, payment["id"]),
         )
         _extend_user_access(
             conn, payment["user_id"], tracks, int(payment["access_days"]), set_paid=True
@@ -288,9 +292,10 @@ def fulfill_payment(conn, reference, verified_payload, raw_webhook_json=None):
                         config.REFERRAL_BONUS_DAYS,
                     )
                 conn.execute(
-                    """UPDATE referrals SET status='rewarded',bonus_days_awarded=?
+                    """UPDATE referrals SET status='rewarded',bonus_days_awarded=?,
+                       rewarded_at=?
                        WHERE id=? AND status='pending'""",
-                    (config.REFERRAL_BONUS_DAYS, referral["id"]),
+                    (config.REFERRAL_BONUS_DAYS, utcnow(), referral["id"]),
                 )
         conn.commit()
         updated_payment = conn.execute(

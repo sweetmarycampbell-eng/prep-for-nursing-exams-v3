@@ -1,0 +1,19 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<section class="portal-content-card">
+  <p class="portal-kicker">Optional and private</p>
+  <h2>Post-exam outcome</h2>
+  <p class="portal-muted">This information is stored privately. A consent checkbox does not publish your score or publish a review; admin moderation is still required.</p>
+  <form class="portal-form" method="post" action="{{ url_for('student.outcomes') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Track<select class="text-input" name="track">{% for item in tracks %}<option value="{{ item }}" {% if item==active_track %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Official score <span class="optional">(optional)</span><input class="text-input" name="official_score" type="number" min="0" max="100" step="0.1"></label>
+    <label>Result<select class="text-input" name="pass_fail"><option value="">Not sure yet</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="pending">Pending</option></select></label>
+    <label>Test date <span class="optional">(optional)</span><input class="text-input" name="test_date" type="date"></label>
+    <label><input type="checkbox" name="public_review_consent" value="1"> I consent to the possibility of public review use, subject to admin moderation.</label>
+    <button class="button button--teas" type="submit">Save outcome</button>
+  </form>
+  <h3>Your submissions</h3>
+  <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>Track</th><th>Score</th><th>Result</th><th>Date</th><th>Consent</th></tr></thead><tbody>{% for outcome in outcomes %}<tr><td>{{ outcome.track }}</td><td>{{ outcome.official_score if outcome.official_score is not none else '—' }}</td><td>{{ outcome.pass_fail or '—' }}</td><td>{{ outcome.test_date or '—' }}</td><td>{{ 'Consented' if outcome.public_review_consent else 'Private' }}</td></tr>{% else %}<tr><td colspan="5" class="admin-empty-note">No outcome submitted.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

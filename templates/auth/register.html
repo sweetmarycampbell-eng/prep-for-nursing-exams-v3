@@ -41,6 +41,17 @@
         <label for="register-confirm">Confirm password
           <input class="text-input" id="register-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" required>
         </label>
+        <label for="referral-source">How did you hear about us? <span class="optional">(optional)</span>
+          <select class="text-input" id="referral-source" name="referral_source">
+            <option value="">Choose one</option>
+            <option value="TikTok">TikTok</option>
+            <option value="YouTube">YouTube</option>
+            <option value="Google">Google</option>
+            <option value="Friend referral">Friend referral</option>
+            <option value="Social media">Social media</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
         <button class="button button--teas" type="submit">Create free account</button>
       </form>
       <div class="auth-form-links"><a href="{{ url_for('auth.login', track=track, next=next_url or None) }}">Already have an account? Log in</a></div>
