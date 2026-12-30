@@ -45,10 +45,10 @@
       <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
       {{ question_figure(question) }}
       {% if question.question_type in ('mcq','sata') %}
-        <fieldset class="exam-options">
+        <fieldset class="exam-options student-review-options">
           <legend>{% if question.question_type == 'sata' %}Select all that apply{% else %}Choose one answer{% endif %}</legend>
           {% for option in question.options %}
-            <label class="exam-option">
+            <label class="exam-option student-review-option">
               <input type="{{ 'checkbox' if question.question_type == 'sata' else 'radio' }}" name="answer" value="{{ option.option_key }}">
               <span><strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}</span>
             </label>

@@ -16,7 +16,7 @@
   data-proctor-url="{{ url_for('student.proctor_event', attempt_id=exam_attempt.id) }}"
   data-sections="{{ sections|length }}" data-has-next-section="{{ 'true' if has_next_section else 'false' }}" data-fullscreen="{{ 'true' if exam_attempt.fullscreen_proctoring else 'false' }}">
   <header class="exam-topbar">
-    <div><p class="portal-kicker">{{ mode_label }} · {{ exam_attempt.exam_title }}</p><strong data-progress-label>Question 1 of {{ questions|length }}</strong></div>
+    <div class="exam-topbar-title"><p class="portal-kicker">{{ mode_label }} · {{ exam_attempt.exam_title }}</p><strong data-progress-label>Question 1 of {{ questions|length }}</strong></div>
     <div class="exam-topbar-actions">
       {% if exam_attempt.mode != 'tutor' %}<span class="exam-timer" data-exam-timer aria-live="off">{{ timer_label }}</span>{% endif %}
       <span class="exam-save-status" data-exam-save-status role="status" aria-live="polite">Saved</span>
@@ -159,8 +159,8 @@
     <div class="exam-calculator-header" data-calculator-handle><strong>Calculator</strong>
       <button type="button" data-calculator-close aria-label="Close calculator">×</button></div>
     <div class="exam-calculator-display" data-calculator-display aria-live="polite">0</div>
-    <div class="exam-calculator-grid">{% for key in ['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','⌫','+'] %}
-      <button type="button" data-calc-key="{{ key }}"{% if key == '⌫' %} aria-label="Backspace"{% endif %}>{{ key }}</button>{% endfor %}
+    <div class="exam-calculator-grid">{% for key in ['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','Del','+'] %}
+      <button type="button" data-calc-key="{{ key }}"{% if key == 'Del' %} aria-label="Backspace"{% endif %}>{{ key }}</button>{% endfor %}
       <button type="button" data-calc-clear>Clear</button><button type="button" data-calc-equals>=</button>
     </div>
   </aside>

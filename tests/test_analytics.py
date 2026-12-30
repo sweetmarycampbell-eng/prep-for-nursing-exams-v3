@@ -330,6 +330,10 @@ def test_leitner_review_grades_all_question_types(app, kind, answer, expected):
             (user_id, question_id, now, now),
         ).lastrowid
         db.commit()
+    if kind in {"mcq", "sata"}:
+        review_html = client.get("/student/missed/review?subject=Reading").get_data(as_text=True)
+        assert 'class="exam-options student-review-options"' in review_html
+        assert 'class="exam-option student-review-option"' in review_html
     response = client.post(
         "/student/missed/review",
         json={"queue_id": queue_id, "answer": answer, "subject": "Reading"},
@@ -454,7 +458,11 @@ def test_student_analytics_nudges_referrals_and_hesi_subject_filter(app):
     assert "Vocabulary" not in practice
     assert "Vocabulary" in client.get("/student/practice?show_all=1").get_data(as_text=True)
     missed = client.get("/student/missed")
-    assert "Start Daily Review" in missed.get_data(as_text=True)
+    missed_html = missed.get_data(as_text=True)
+    assert "Start Daily Review" in missed_html
+    assert 'class="student-form missed-filter"' in missed_html
+    assert 'class="missed-filter-controls"' in missed_html
+    assert 'class="student-button missed-filter-submit"' in missed_html
     referrals = client.get("/student/referrals")
     assert "/register?ref=HESI-BUDDY" in referrals.get_data(as_text=True)
 

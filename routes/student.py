@@ -1379,7 +1379,11 @@ def save_answer(attempt_id):
             answer = _parse_answer_for_question(question, raw)
         else:
             answer = old_answer
-        changed = _canonical_json(answer) != _canonical_json(old_answer)
+        changed = (
+            _has_answer(old_answer)
+            and _has_answer(answer)
+            and _canonical_json(answer) != _canonical_json(old_answer)
+        )
         first = previous["first_selected_json"] if previous else None
         if not first and _has_answer(answer):
             first = _canonical_json(answer)

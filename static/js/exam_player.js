@@ -123,6 +123,7 @@
     for (const button of card.querySelectorAll("[data-eliminate]")) {
       const selected = initialEliminated.includes(button.dataset.eliminate);
       button.setAttribute("aria-pressed", String(selected));
+      button.textContent = selected ? "Unstrike" : "Strike";
       button.closest("[data-option-row]")?.classList.toggle("is-eliminated", selected);
     }
     if (card.dataset.initialFlagged === "1") {
@@ -247,6 +248,7 @@
     button.addEventListener("click", () => {
       const selected = button.getAttribute("aria-pressed") !== "true";
       button.setAttribute("aria-pressed", String(selected));
+      button.textContent = selected ? "Unstrike" : "Strike";
       button.closest("[data-option-row]")?.classList.toggle("is-eliminated", selected);
       scheduleSave(button.closest("[data-question-card]"));
     });

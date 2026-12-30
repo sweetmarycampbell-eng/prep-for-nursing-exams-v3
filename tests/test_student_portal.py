@@ -181,6 +181,10 @@ def test_track_isolation_switcher_paid_exam_gate_and_student_dashboard(app):
         assert browser_session["active_student_track"] == "hesi_a2"
     assert dual_client.get(f"/student/exams/{hesi_exam}").status_code == 200
 
+    instructions = client.get(f"/student/exams/{teas_exam}").get_data(as_text=True)
+    assert 'class="mode-choice"' in instructions
+    assert 'class="inline-choice"' in instructions
+
 
 def test_portal_brand_uses_dark_sidebar_logo_and_current_favicons(app):
     client = app.test_client()
@@ -209,6 +213,7 @@ def test_in_progress_timed_player_has_no_answer_key_and_auto_saves_forensics(app
 
     html = client.get(f"/student/attempts/{attempt_id}").get_data(as_text=True)
     assert "Stem H₂O x² — only in prompt" in html
+    assert 'data-calc-key="Del" aria-label="Backspace">Del' in html
     assert "Rationale with Unicode" not in html
     assert "distractor rationale" not in html.lower()
     assert "correct_answer_json" not in html
@@ -216,11 +221,14 @@ def test_in_progress_timed_player_has_no_answer_key_and_auto_saves_forensics(app
         f"/student/attempts/{attempt_id}/check", json={"question_id": question_id}
     ).status_code == 403
 
+    empty = _save(client, attempt_id, question_id, None)
+    assert empty.status_code == 200
     first = _save(
         client, attempt_id, question_id, "A", time_delta_sec=5,
         is_eliminated=["B"], is_flagged=True, confidence_level="medium",
     )
     assert first.status_code == 200
+    assert first.get_json()["changed"] is False
     _save(client, attempt_id, question_id, "B", time_delta_sec=8, is_eliminated=[])
     _save(client, attempt_id, question_id, "B", time_delta_sec=2)
     with app.app_context():

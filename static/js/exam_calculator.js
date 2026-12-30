@@ -82,7 +82,7 @@
         expression = expression.slice(0, -1);
       },
       press(key) {
-        if (key === "⌫") return this.backspace();
+        if (key === "Del" || key === "⌫") return this.backspace();
         if (/^[0-9.]$/.test(key)) {
           if (finished || error) reset();
           const number = currentNumber();

@@ -40,7 +40,7 @@
     <section class="student-card">
       <h2>Subtopic mastery</h2>
       {% if analytics.heatmap %}
-      <div class="portal-table-wrap"><table class="portal-table">
+      <div class="portal-table-wrap"><table class="portal-table analytics-mastery-table">
         <thead><tr><th>Subject</th><th>Subtopic</th><th>Accuracy</th><th>Correct / total</th><th>Average time</th><th>Band</th><th>Practice</th></tr></thead>
         <tbody>{% for item in analytics.heatmap %}
           <tr><td>{{ item.subject }}</td><td>{{ item.subtopic }}</td><td>{{ '%.1f'|format(item.accuracy_pct) }}%</td>

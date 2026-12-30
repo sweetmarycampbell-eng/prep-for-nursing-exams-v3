@@ -7,15 +7,17 @@
       <div class="student-kpi"><strong>{{ due_count }}</strong><span>Due today</span></div>
       {% for box in range(1,6) %}<div class="student-kpi"><strong>{{ box_counts.get(box,0) }}</strong><span>Box {{ box }}</span></div>{% endfor %}
     </div>
-    <form class="student-form" method="get" action="{{ url_for('student.missed') }}">
-      <label for="missed-subject">Subject
-        <select id="missed-subject" name="subject">
-          <option value="">All subjects</option>
-          {% for item in subjects %}<option value="{{ item }}" {% if item == selected_subject %}selected{% endif %}>{{ item }}</option>{% endfor %}
-        </select>
-      </label>
-      <div class="student-actions">
-        <button class="student-button" type="submit">Filter</button>
+    <form class="student-form missed-filter" method="get" action="{{ url_for('student.missed') }}">
+      <div class="missed-filter-controls">
+        <label for="missed-subject">Subject
+          <select id="missed-subject" name="subject">
+            <option value="">All subjects</option>
+            {% for item in subjects %}<option value="{{ item }}" {% if item == selected_subject %}selected{% endif %}>{{ item }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="student-button missed-filter-submit" type="submit">Filter</button>
+      </div>
+      <div class="student-actions missed-review-action">
         {% if due_count %}<a class="student-button student-button--primary" href="{{ url_for('student.missed_review',subject=selected_subject) }}">Start Daily Review ({{ due_count }})</a>{% else %}<span class="student-button" aria-disabled="true">No questions due</span>{% endif %}
       </div>
     </form>

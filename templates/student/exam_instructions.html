@@ -30,7 +30,7 @@
       <label class="mode-choice"><input type="radio" name="mode" value="tutor"><span><strong>Tutor Mode</strong><br><span class="portal-muted">Relaxed pace, check an answer at any time, and see rationale immediately.</span></span></label>
       <label class="mode-choice"><input type="radio" name="mode" value="timed" checked><span><strong>Timed Quiz Mode</strong><br><span class="portal-muted">Server-timed quiz; rationales appear after you submit.</span></span></label>
       <label class="mode-choice"><input type="radio" name="mode" value="simulation"><span><strong>Full Simulation Mode</strong><br><span class="portal-muted">Strict section timer{% if not exam.allow_section_backtrack %} with locked sections{% endif %}; optional fullscreen prompt.</span></span></label>
-      <label><input type="checkbox" name="acknowledged" value="1" required> I have reviewed the blueprint and understand that timed answers are saved as I work.</label>
+      <label class="inline-choice"><input type="checkbox" name="acknowledged" value="1" required> I have reviewed the blueprint and understand that timed answers are saved as I work.</label>
       <button class="student-button student-button--primary" type="submit">Start exam</button>
     </form>
   </section>
