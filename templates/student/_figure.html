@@ -1,0 +1,8 @@
+{% macro figure(url, alt, caption, kind='question') %}
+<figure class="content-figure" data-content-figure="{{ kind }}">
+  <button type="button" class="content-figure__open" data-figure-open title="Enlarge image"><img src="{{ url }}" alt="{{ alt or 'Question image' }}" loading="lazy" decoding="async"><span class="content-figure__hint">Tap to enlarge</span></button>
+  {% if caption %}<figcaption>{{ caption }}</figcaption>{% endif %}
+</figure>
+{% endmacro %}
+{% macro question_figure(q) %}{% if q.image_url and q.question_type != 'hotspot' %}{{ figure(q.image_url, q.image_alt, q.image_caption) }}{% endif %}{% endmacro %}
+{% macro passage_figure(q) %}{% if q.passage_image_url %}{{ figure(q.passage_image_url, q.passage_image_alt, q.passage_image_caption, 'passage') }}{% endif %}{% endmacro %}

@@ -1,0 +1,19 @@
+{% macro image_fields(field_name, image_url, values, heading, for_question=False) %}
+{% set is_hotspot = for_question and values.get('question_type') == 'hotspot' %}
+<div class="admin-form-wide admin-image-fields" data-image-fields {% if for_question %}data-image-for-question{% endif %} {% if image_url %}data-has-image{% endif %}>
+  <h3>{{ heading }}</h3>
+  <div data-image-general {% if is_hotspot %}hidden{% endif %}>
+    <p class="portal-muted">Optional. JPG, PNG, GIF, or WebP up to 5 MB. Students can tap the image to enlarge it.</p>
+    <img class="admin-image-preview" data-image-preview {% if image_url %}src="{{ image_url }}" data-original-src="{{ image_url }}"{% else %}hidden{% endif %} alt="{{ values.get('image_alt') or 'Image preview' }}">
+    {% if image_url %}<label class="admin-check"><input type="checkbox" name="remove_image" value="1" data-image-remove {% if request.form.get('remove_image') == '1' %}checked{% endif %} {% if is_hotspot %}disabled{% endif %}> Remove current image</label>{% endif %}
+    <label>{{ 'Replace image' if image_url else 'Upload image' }}<input class="text-input" type="file" name="{{ field_name }}" data-image-input accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" {% if is_hotspot %}disabled{% endif %}></label>
+  </div>
+  {% if for_question %}<p class="portal-muted" data-image-hotspot-note {% if not is_hotspot %}hidden{% endif %}>These describe the hotspot image below. Both are optional for hotspot questions.</p>{% endif %}
+  <div class="admin-form-grid">
+    <label><span>Alt text <span class="optional" data-image-alt-hint>({{ 'optional' if is_hotspot else 'required with an image' }})</span></span>
+      <textarea class="text-input admin-textarea" name="image_alt" rows="2" maxlength="500" data-image-alt placeholder="Describe what the image shows, without giving away the answer.">{{ values.get('image_alt') or '' }}</textarea></label>
+    <label><span>Caption <span class="optional">(optional, shown under the image)</span></span>
+      <textarea class="text-input admin-textarea" name="image_caption" rows="2" maxlength="300">{{ values.get('image_caption') or '' }}</textarea></label>
+  </div>
+</div>
+{% endmacro %}

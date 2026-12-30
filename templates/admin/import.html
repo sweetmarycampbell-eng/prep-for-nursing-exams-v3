@@ -2,9 +2,18 @@
 {% block portal_content %}
 <section class="portal-content-card">
   <div class="admin-section-heading"><div><p class="portal-kicker">Question bank</p><h2>Bulk CSV import</h2><p>Preview validates the upload without writing to the database. Confirmation commits the valid rows atomically.</p></div>
-    <a class="button button--outline" href="{{ url_for('admin.question_import_template') }}">Download 23-column template</a>
+    <a class="button button--outline" href="{{ url_for('admin.question_import_template') }}">Download CSV template</a>
   </div>
-  <p class="admin-empty-note">Accepts the current 23-column UTF-8 template and compatible 14-column files. Hotspot image filenames must already exist in the validated uploads folder.</p>
+  <p class="admin-empty-note">Accepts the UTF-8 template (23 standard columns plus 6 optional image columns) and older 23-column and 14-column files. Hotspot image filenames must already exist in the validated uploads folder.</p>
+  <details class="admin-import-help">
+    <summary>Adding images with a CSV</summary>
+    <ol>
+      <li>Upload the images on the <a href="{{ url_for('admin.image_library') }}">Image library</a> page first.</li>
+      <li>Put the filename in <code>image</code> (or <code>passage_image</code>). Use the original filename or the stored filename shown in the library.</li>
+      <li>Fill in <code>image_alt</code> (or <code>passage_image_alt</code>), which is required with an image. <code>image_caption</code> and <code>passage_image_caption</code> are optional.</li>
+    </ol>
+    <p>The image columns go after the standard columns. Leave them blank for rows without images. <code>passage_image</code> needs a <code>passage_key</code> and only has to be filled in on one row for that passage. Hotspot rows can use either <code>hotspot_image</code> or <code>image</code>.</p>
+  </details>
   {% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
   {% if preview_rows is defined %}
     <section class="admin-import-preview">
@@ -18,7 +27,7 @@
       <div class="portal-table-wrap"><table class="portal-table"><thead><tr><th>CSV row</th><th>Track / subject</th><th>Question</th><th>Result</th></tr></thead><tbody>
         {% for row in preview_rows %}
           <tr><td>{{ row.row_number }}</td><td>{{ row.track or '—' }}<small>{{ row.subject or '' }}</small></td>
-            <td>{{ row.stem or row.raw.get('stem','')|truncate(100) }}</td>
+            <td>{{ row.stem or row.raw.get('stem','')|truncate(100) }}{% if row.hotspot_image and (row.image_alt or row.question_type == 'hotspot') %}<small>Image: {{ row.image_alt or row.hotspot_image }}</small>{% endif %}{% if row.passage_image %}<small>Passage image: {{ row.passage_image_alt }}</small>{% endif %}</td>
             <td>{% if row.errors %}<span class="portal-pill">Error</span>{% elif row.skip %}<span class="portal-pill">Duplicate skipped</span>{% else %}<span class="portal-pill">Ready · {{ 'Published' if publish_immediately else 'Draft' }}</span>{% endif %}</td>
           </tr>
         {% endfor %}

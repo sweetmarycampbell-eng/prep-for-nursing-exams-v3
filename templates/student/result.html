@@ -1,5 +1,6 @@
 {% extends "portal.html" %}
 {% block portal_content %}
+{% from "student/_figure.html" import figure, question_figure, passage_figure %}
 <div class="student-stack">
   <section class="student-hero">
     <p class="portal-kicker">{{ exam_attempt.exam_title }} · {{ exam_attempt.status|title }}</p>
@@ -50,7 +51,9 @@
         <span class="student-badge">{{ question.time_spent_sec or 0 }} sec</span>
         {% if question.answer_change_count %}<span class="student-badge">Changed {{ question.answer_change_count }} time{{ 's' if question.answer_change_count != 1 else '' }}</span>{% endif %}
       </header>
+      {{ passage_figure(question) }}
       <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+      {% if question.image_url %}{{ figure(question.image_url, question.image_alt or 'Question diagram', question.image_caption) }}{% endif %}
       <div class="answer-line rich-text"><strong>Your answer:</strong> {{ question.selected_answer_html }}</div>
       <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ question.correct_answer_html }}</div>
       {% if question.question_type in ('mcq','sata') %}

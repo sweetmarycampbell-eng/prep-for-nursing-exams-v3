@@ -1,5 +1,6 @@
 {% extends "portal.html" %}
 {% block portal_content %}
+{% from "student/_figure.html" import figure, question_figure, passage_figure %}
 <div class="student-stack">
   <section class="student-hero">
     <p class="portal-kicker">Daily spaced repetition</p>
@@ -19,6 +20,7 @@
     <section class="student-card" role="status">
       <h2>{% if review_result.correct %}Correct — now in Box {{ review_result.new_box }}{% else %}Not quite — returned to Box 1{% endif %}</h2>
       {% if review_result.mastered %}<p>This question is mastered and has left your due queue.</p>{% endif %}
+      {% if question %}{{ passage_figure(question) }}{{ question_figure(question) }}{% endif %}
       {% if review_result.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ review_result.rationale_concept|rich_text }}</div>{% endif %}
       {% if review_result.rationale_steps %}<div class="result-rationale rich-text"><strong>Rationale:</strong> {{ review_result.rationale_steps|rich_text }}</div>{% endif %}
       {% if review_result.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ review_result.mnemonic|rich_text }}</div>{% endif %}
@@ -39,7 +41,9 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="queue_id" value="{{ question.queue_id }}">
       <input type="hidden" name="answer_json" value="">
+      {{ passage_figure(question) }}
       <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+      {{ question_figure(question) }}
       {% if question.question_type in ('mcq','sata') %}
         <fieldset class="exam-options">
           <legend>{% if question.question_type == 'sata' %}Select all that apply{% else %}Choose one answer{% endif %}</legend>
@@ -68,9 +72,10 @@
       {% elif question.question_type == 'hotspot' %}
         {% if question.image_url %}
           <div class="leitner-hotspot" data-hotspot-stage>
-            <img src="{{ question.image_url }}" alt="Question diagram">
+            <img src="{{ question.image_url }}" alt="{{ question.image_alt or 'Question diagram' }}">
             <span class="leitner-hotspot-pin" data-hotspot-pin hidden aria-hidden="true"></span>
           </div>
+          {% if question.image_caption %}<p class="content-figure__caption">{{ question.image_caption }}</p>{% endif %}
           <p>Click the diagram to place your answer pin.</p>
         {% else %}
           <p class="portal-alert portal-alert--warning">The diagram for this item is unavailable.</p>

@@ -1,8 +1,9 @@
 {% extends "portal.html" %}
 {% block portal_content %}
+{% from "admin/_image_fields.html" import image_fields with context %}
 <section class="portal-content-card"><p class="portal-kicker">Reusable reading content</p><h2>{{ 'Edit passage' if passage else 'Create passage' }}</h2>
   {% if error %}<p class="portal-alert portal-alert--error" role="alert">{{ error }}</p>{% endif %}
-  <form class="portal-form admin-form-grid" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <form class="portal-form admin-form-grid" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Track<select class="text-input" name="track" data-track-select><option value="teas7" {% if values.track=='teas7' %}selected{% endif %}>ATI TEAS 7</option><option value="hesi_a2" {% if values.track=='hesi_a2' %}selected{% endif %}>HESI A2</option></select></label>
     <label>Subject<select class="text-input" name="subject" data-subject-select>{% for subject in subjects_by_track.get(values.track,{}) %}<option value="{{ subject }}" {% if values.subject==subject %}selected{% endif %}>{{ subject }}</option>{% endfor %}</select></label>
     <label>Passage key<input class="text-input" name="passage_key" value="{{ values.passage_key or '' }}" maxlength="100"></label>
@@ -11,6 +12,7 @@
     <label class="admin-form-wide" for="passage-body">Passage text / HTML</label>
     <div class="rich-toolbar admin-form-wide" role="toolbar" aria-label="Passage formatting">{% for format in ['strong','em','u'] %}<button type="button" data-format="{{ format }}" data-target="passage-body" aria-label="Insert {{ format }}">{{ format[0]|upper }}</button>{% endfor %}{% for symbol in ['÷','×','−','√','π','°','Δ','µ','≤','≥','≈','≠','→','⇌','½','¼','¾','⅓','⅔','—'] %}<button type="button" data-symbol="{{ symbol }}" data-target="passage-body" aria-label="Insert {{ symbol }}">{{ symbol }}</button>{% endfor %}</div>
     <textarea id="passage-body" class="text-input admin-textarea admin-form-wide" name="body_html" rows="12" data-auto-grow>{{ values.body_html }}</textarea>
+    {{ image_fields('passage_image', image_url, values, 'Passage image') }}
     <div class="admin-form-actions admin-form-wide"><button class="button button--teas" type="submit">Save passage</button><a class="button button--outline" href="{{ url_for('admin.passages_list') }}">Cancel</a></div>
   </form>
 </section>

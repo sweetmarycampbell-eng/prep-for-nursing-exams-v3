@@ -26,6 +26,7 @@ from flask import (
 )
 
 import config
+import question_images
 from analytics import get_student_analytics
 from db import get_db, utcnow
 from exam_display import (
@@ -480,12 +481,34 @@ def missed():
     )
 
 
+_IMAGE_COLUMNS = """q.image_alt,q.image_caption,p.image_path AS passage_image_path,
+                  p.image_alt AS passage_image_alt,p.image_caption AS passage_image_caption"""
+
+
+def _attach_images(question, question_endpoint, passage_endpoint, **params):
+    def link(endpoint, path):
+        return url_for(endpoint, question_id=question["id"], filename=os.path.basename(path), **params)
+
+    question["image_url"] = (
+        link(question_endpoint, question["image_path"]) if question_images.question_image_visible(question) else None
+    )
+    question["passage_image_url"] = (
+        link(passage_endpoint, question["passage_image_path"]) if question["passage_image_path"] else None
+    )
+    return question
+
+
+def _attach_attempt_images(question, attempt_id):
+    return _attach_images(question, "student.question_image", "student.passage_image", attempt_id=attempt_id)
+
+
 def _due_review_question(user_id, track, subject):
     row = get_db().execute(
-        """SELECT mq.*,q.question_type,q.stem_html,q.image_path,q.correct_answer_json,
+        f"""SELECT mq.*,q.question_type,q.stem_html,q.image_path,q.correct_answer_json,
                   q.accepted_text_answers_json,q.hotspot_meta_json,q.rationale_concept,
-                  q.rationale_steps,q.mnemonic,q.track AS question_track
+                  q.rationale_steps,q.mnemonic,q.track AS question_track,{_IMAGE_COLUMNS}
            FROM missed_queue mq JOIN questions q ON q.id=mq.question_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            WHERE mq.user_id=? AND mq.track=? AND mq.is_mastered=0
              AND q.track=?
              AND mq.next_review_at IS NOT NULL AND mq.next_review_at<=?
@@ -506,15 +529,7 @@ def _due_review_question(user_id, track, subject):
             (question["question_id"],),
         ).fetchall()
     ]
-    question["image_url"] = (
-        url_for(
-            "student.missed_review_image",
-            question_id=question["question_id"],
-            filename=os.path.basename(question["image_path"]),
-        )
-        if question["image_path"] else None
-    )
-    return question
+    return _attach_images(question, "student.missed_review_image", "student.missed_review_passage_image")
 
 
 @student.route("/student/missed/review", methods=["GET", "POST"])
@@ -605,17 +620,39 @@ def missed_review():
 @student.get("/student/missed/review/image/<int:question_id>/<path:filename>")
 @role_required("student")
 def missed_review_image(question_id, filename):
+    return _missed_image(question_id, filename, passage=False)
+
+
+@student.get("/student/missed/review/passage-image/<int:question_id>/<path:filename>")
+@role_required("student")
+def missed_review_passage_image(question_id, filename):
+    return _missed_image(question_id, filename, passage=True)
+
+
+def _checked_image_path(row, filename, passage):
+    if not row:
+        abort(404)
+    if passage:
+        path = row["passage_image_path"]
+    else:
+        path = row["image_path"] if question_images.question_image_visible(row) else None
+    if not path or os.path.basename(path) != filename:
+        abort(404)
+
+
+def _missed_image(question_id, filename, passage):
     user = _student_user()
     track, _ = _student_track_state(user)
     row = get_db().execute(
-        """SELECT q.image_path FROM missed_queue mq
+        """SELECT q.image_path,q.image_alt,q.question_type,p.image_path AS passage_image_path
+           FROM missed_queue mq
            JOIN questions q ON q.id=mq.question_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            WHERE mq.user_id=? AND mq.track=? AND q.track=? AND mq.question_id=?""",
         (user["id"], track, track, question_id),
     ).fetchone()
-    if not row or not row["image_path"] or os.path.basename(row["image_path"]) != filename:
-        abort(404)
-    return send_from_directory(current_app.config["UPLOAD_DIR"], filename, max_age=3600)
+    _checked_image_path(row, filename, passage)
+    return question_images.serve_image(filename)
 
 
 @student.get("/student/analytics")
@@ -1209,7 +1246,7 @@ def attempt(attempt_id):
         f"""SELECT q.id,q.track,q.subject,q.question_type,q.stem_html,q.passage_id,
                    q.image_path,q.is_unscored_pretest,eq.section_id,eq.question_order,
                    COALESCE(s.section_order,1) AS section_order,p.title AS passage_title,
-                   p.body_html AS passage_body
+                   p.body_html AS passage_body,{_IMAGE_COLUMNS}
             FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
             LEFT JOIN exam_sections s ON s.id=eq.section_id
             LEFT JOIN passages p ON p.id=q.passage_id
@@ -1231,14 +1268,7 @@ def attempt(attempt_id):
         question["answer"] = dict(answer) if answer else None
         question["selected_answer"] = _decode_json(answer["selected_answer_json"], None) if answer else None
         question["eliminated_options"] = _decode_json(answer["is_eliminated_json"], []) if answer else []
-        if question["image_path"]:
-            question["image_url"] = url_for(
-                "student.question_image", filename=os.path.basename(question["image_path"]),
-                attempt_id=attempt_id, question_id=question["id"],
-            )
-        else:
-            question["image_url"] = None
-        questions.append(question)
+        questions.append(_attach_attempt_images(question, attempt_id))
     if not questions:
         flash("This exam has no questions in the active section.", "warning")
     sections = _attempt_sections(attempt_id)
@@ -1263,27 +1293,38 @@ def attempt(attempt_id):
 @student.get("/student/attempts/<int:attempt_id>/question-image/<int:question_id>/<path:filename>")
 @role_required(*PORTAL_ROLES)
 def question_image(attempt_id, question_id, filename):
+    return _attempt_image(attempt_id, question_id, filename, passage=False)
+
+
+@student.get("/student/attempts/<int:attempt_id>/passage-image/<int:question_id>/<path:filename>")
+@role_required(*PORTAL_ROLES)
+def passage_image(attempt_id, question_id, filename):
+    return _attempt_image(attempt_id, question_id, filename, passage=True)
+
+
+def _attempt_image(attempt_id, question_id, filename, passage):
     user = _student_user()
     track, _ = _student_track_state(user)
     attempt_row = _load_attempt(user, attempt_id, track)
     if not attempt_row:
         abort(404)
     linked = get_db().execute(
-        """SELECT q.image_path,COALESCE(s.section_order,1) AS section_order
+        """SELECT q.image_path,q.image_alt,q.question_type,p.image_path AS passage_image_path,
+                  COALESCE(s.section_order,1) AS section_order
            FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
            LEFT JOIN exam_sections s ON s.id=eq.section_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            WHERE eq.exam_id=? AND q.id=?""",
         (attempt_row["exam_id"], question_id),
     ).fetchone()
-    if not linked or not linked["image_path"] or os.path.basename(linked["image_path"]) != filename:
-        abort(404)
+    _checked_image_path(linked, filename, passage)
     if (
         attempt_row["status"] == "in_progress"
         and not attempt_row["allow_section_backtrack"]
         and linked["section_order"] != attempt_row["current_section_order"]
     ):
         abort(403)
-    return send_from_directory(current_app.config["UPLOAD_DIR"], filename, max_age=3600)
+    return question_images.serve_image(filename)
 
 
 @student.get("/student/attempts/<int:attempt_id>/status")
@@ -1713,7 +1754,7 @@ def result(attempt_id):
             review_error = str(exc)
     percentile, population = _percentile_for(attempt_row)
     answer_rows = get_db().execute(
-        """SELECT q.id,q.question_type,q.stem_html,q.correct_answer_json,
+        f"""SELECT q.id,q.question_type,q.stem_html,q.correct_answer_json,q.image_path,{_IMAGE_COLUMNS},
                   q.accepted_text_answers_json,q.hotspot_meta_json,q.rationale_concept,
                   q.rationale_steps,q.distractor_notes_json,q.mnemonic,q.is_unscored_pretest,
                   eq.points,eq.question_order,sa.selected_answer_json,sa.first_selected_json,
@@ -1721,13 +1762,14 @@ def result(attempt_id):
                   eq.section_id,s.title AS section_title,COALESCE(s.section_order,1) AS section_order
            FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
            LEFT JOIN exam_sections s ON s.id=eq.section_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            LEFT JOIN student_answers sa ON sa.question_id=q.id AND sa.attempt_id=?
            WHERE eq.exam_id=? ORDER BY eq.question_order,eq.id""",
         (attempt_id, attempt_row["exam_id"]),
     ).fetchall()
     review_questions = []
     for row in answer_rows:
-        item = dict(row)
+        item = _attach_attempt_images(dict(row), attempt_id)
         item["correct_answer"] = _expected_for_grading(row)
         item["selected_answer"] = _decode_json(row["selected_answer_json"], None)
         item["first_selected"] = _decode_json(row["first_selected_json"], None)

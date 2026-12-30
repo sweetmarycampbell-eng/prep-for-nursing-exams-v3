@@ -373,10 +373,14 @@
     fileInput?.addEventListener("change", () => {
       const file = fileInput.files?.[0];
       if (!file) return;
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      previewUrl = URL.createObjectURL(file);
-      if (!selector) createSelector(previewUrl);
-      else image.src = previewUrl;
+      // The content security policy allows data: images but not blob: URLs.
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        previewUrl = reader.result;
+        if (!selector) createSelector(previewUrl);
+        else image.src = previewUrl;
+      });
+      reader.readAsDataURL(file);
     });
   }
 

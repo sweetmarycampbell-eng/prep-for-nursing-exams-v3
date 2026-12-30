@@ -1,5 +1,6 @@
 {% extends "portal.html" %}
 {% block portal_content %}
+{% from "admin/_image_fields.html" import image_fields with context %}
 <section class="portal-content-card admin-question-editor">
   <div class="admin-section-heading">
     <div><p class="portal-kicker">Central question bank</p><h2>{{ 'Edit question' if question_id else 'Create question' }}</h2></div>
@@ -44,6 +45,7 @@
       <button class="admin-text-button" type="button" data-preview-toggle="stem-preview">Show live student preview</button>
       <div class="admin-student-preview" id="stem-preview" hidden>{{ preview_stem|render_text }}</div>
     </div>
+    {{ image_fields('question_image', image_url, values, 'Question image', True) }}
     <div class="admin-form-wide admin-option-editor" data-options-editor>
       <div class="admin-section-heading"><div><h3>Answer options</h3><p>MCQ uses one correct option; SATA supports multiple; ordered ranks every item.</p></div><button class="button button--small button--outline" type="button" data-add-option>Add option</button></div>
       <div class="admin-option-list">
@@ -92,7 +94,7 @@
           <div class="hotspot-selection" data-hotspot-selection
                style="left:{{ values.x or 0 }}%;top:{{ values.y or 0 }}%;width:{{ values.width or 0 }}%;height:{{ values.height or 0 }}%"></div>
         </div>
-        <label class="admin-check"><input type="checkbox" name="remove_image" value="1" {% if request.form.get('remove_image') == '1' %}checked{% endif %}> Remove current image</label>
+        <label class="admin-check"><input type="checkbox" name="remove_image" value="1" {% if request.form.get('remove_image') == '1' %}checked{% endif %} {% if values.question_type != 'hotspot' %}disabled{% endif %}> Remove current image</label>
       {% else %}
         <p class="admin-empty-note">Upload a JPG, PNG, GIF, or WebP image up to 5 MB, then drag to select the answer area.</p>
       {% endif %}
