@@ -77,10 +77,10 @@
       {% else %}
         <a href="{{ url_for('student.dashboard') }}" {% if request.path == '/student' %}aria-current="page"{% endif %}>Dashboard</a>
         <a href="{{ url_for('student.practice') }}" {% if request.path == '/student/practice' %}aria-current="page"{% endif %}>Practice Ladders</a>
-        <a href="{{ url_for('student.simulations') }}" {% if request.path == '/student/simulations' %}aria-current="page"{% endif %}>Full Simulations</a>
+        {% if (published_sections|default({})).get('simulations', 0) %}<a href="{{ url_for('student.simulations') }}" {% if request.path == '/student/simulations' %}aria-current="page"{% endif %}>Full Simulations</a>{% endif %}
         <a href="{{ url_for('student.missed') }}" {% if request.path == '/student/missed' %}aria-current="page"{% endif %}>Missed Questions</a>
-        <a href="{{ url_for('student.flashcards') }}" {% if request.path == '/student/flashcards' %}aria-current="page"{% endif %}>Flashcards</a>
-        <a href="{{ url_for('student.resources') }}" {% if request.path == '/student/resources' %}aria-current="page"{% endif %}>Study Resources</a>
+        {% if (published_sections|default({})).get('flashcards', 0) %}<a href="{{ url_for('student.flashcards') }}" {% if request.path == '/student/flashcards' %}aria-current="page"{% endif %}>Flashcards</a>{% endif %}
+        {% if (published_sections|default({})).get('resources', 0) %}<a href="{{ url_for('student.resources') }}" {% if request.path == '/student/resources' %}aria-current="page"{% endif %}>Study Resources</a>{% endif %}
         <a href="{{ url_for('student.history') }}" {% if request.path == '/student/history' %}aria-current="page"{% endif %}>History</a>
         <a href="{{ url_for('student.analytics') }}" {% if request.path.startswith('/student/analytics') %}aria-current="page"{% endif %}>Analytics</a>
         <a href="{{ url_for('student.referrals') }}" {% if request.path == '/student/referrals' %}aria-current="page"{% endif %}>Referrals</a>

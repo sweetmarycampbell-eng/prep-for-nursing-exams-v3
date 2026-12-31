@@ -30,8 +30,8 @@ import question_images
 from analytics import get_student_analytics
 from db import get_db, utcnow
 from exam_display import (
-    answer_text, format_answer, ordered_review, render_distractor_notes,
-    render_rich_text, track_label,
+    answer_text, format_answer, format_datetime, format_duration, ordered_review, render_distractor_notes,
+    render_passage_text, render_rich_text, track_label,
 )
 from grading import grade_question
 from security import is_safe_url, role_required
@@ -133,6 +133,7 @@ def _page_meta(title, path):
 
 
 def _render_portal(template, title, path, user, active_track, dual_track_access, **context):
+    context.setdefault("published_sections", _published_sections(active_track))
     return render_template(
         template,
         **_page_meta(title, path),
@@ -142,6 +143,19 @@ def _render_portal(template, title, path, user, active_track, dual_track_access,
         dual_track_access=dual_track_access,
         **context,
     )
+
+
+def _published_sections(track):
+    rows = get_db().execute(
+        """SELECT 'simulations' AS section,COUNT(*) AS total FROM exams
+             WHERE track=? AND is_published=1 AND exam_kind IN ('full_simulation','diagnostic')
+           UNION ALL
+           SELECT 'flashcards',COUNT(*) FROM flashcards WHERE track=? AND is_published=1
+           UNION ALL
+           SELECT 'resources',COUNT(*) FROM study_resources WHERE track=? AND is_published=1""",
+        (track, track, track),
+    ).fetchall()
+    return {row["section"]: row["total"] for row in rows}
 
 
 def _subjects_for(user, track):
@@ -248,6 +262,7 @@ def _weekly_plan(user, track, weak_topics, completed_attempts):
 def _dashboard_context(user, track):
     db = get_db()
     now = utcnow()
+    published_sections = _published_sections(track)
     summary = db.execute(
         """SELECT COUNT(*) AS completed,AVG(score_pct) AS average_score
            FROM exam_attempts WHERE user_id=? AND track=? AND status IN ('submitted','expired')
@@ -291,13 +306,21 @@ def _dashboard_context(user, track):
             "href": url_for("student.missed"),
             "action": "Review missed questions",
         })
-    if days_left is not None and 0 <= days_left <= 14:
+    if days_left is not None and 0 <= days_left <= 14 and published_sections["simulations"]:
         nudges.append({
             "id": f"countdown-{user['target_exam_date']}",
             "title": f"Your exam is {days_left} day{'s' if days_left != 1 else ''} away",
             "body": "Build confidence with a full simulation and a focused review.",
             "href": url_for("student.simulations"),
             "action": "See simulations",
+        })
+    elif days_left is not None and 0 <= days_left <= 14:
+        nudges.append({
+            "id": f"countdown-{user['target_exam_date']}",
+            "title": f"Your exam is {days_left} day{'s' if days_left != 1 else ''} away",
+            "body": "Review your weekly plan and leave time for rest before exam day.",
+            "href": None,
+            "action": None,
         })
     for announcement in announcements:
         nudges.append({
@@ -323,6 +346,7 @@ def _dashboard_context(user, track):
         "weak_topics": weak_topics,
         "active_subjects": _subjects_for(user, track),
         "track_access": _track_access_info(user, track),
+        "published_sections": published_sections,
     }
 
 
@@ -448,15 +472,55 @@ def missed():
     if subject not in subjects:
         subject = ""
     now = _now().isoformat()
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except (TypeError, ValueError):
+        page = 1
+    page_size = 20
+    total = get_db().execute(
+        """SELECT COUNT(*) FROM missed_queue mq JOIN questions q ON q.id=mq.question_id
+           WHERE mq.user_id=? AND mq.track=? AND q.track=? AND (?='' OR mq.subject=?)""",
+        (user["id"], track, track, subject, subject),
+    ).fetchone()[0]
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages)
     rows = get_db().execute(
-        """SELECT mq.*,q.question_type,q.stem_html,q.subtopic,q.rationale_concept,
-                  q.rationale_steps,q.mnemonic
+        f"""SELECT mq.*,q.question_type,q.stem_html,q.subtopic,q.rationale_concept,
+                  q.rationale_steps,q.mnemonic,q.correct_answer_json,q.accepted_text_answers_json,
+                  q.hotspot_meta_json,q.passage_id,p.title AS passage_title,p.body_html AS passage_body,
+                  q.image_path,{_IMAGE_COLUMNS}
            FROM missed_queue mq JOIN questions q ON q.id=mq.question_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            WHERE mq.user_id=? AND mq.track=? AND q.track=?
              AND (?='' OR mq.subject=?)
-           ORDER BY mq.is_mastered,mq.next_review_at,mq.last_missed_at DESC""",
-        (user["id"], track, track, subject, subject),
+           ORDER BY mq.is_mastered,mq.next_review_at,mq.last_missed_at DESC
+           LIMIT ? OFFSET ?""",
+        (user["id"], track, track, subject, subject, page_size, (page - 1) * page_size),
     ).fetchall()
+    missed_questions = []
+    option_keys = []
+    for row in rows:
+        item = _attach_images(dict(row), "student.missed_review_image", "student.missed_review_passage_image")
+        item["correct_answer"] = _expected_for_grading(row)
+        missed_questions.append(item)
+        option_keys.append(item["question_id"])
+    option_map = {question_id: [] for question_id in option_keys}
+    if option_keys:
+        placeholders = ",".join("?" for _ in option_keys)
+        for option in get_db().execute(
+            f"""SELECT question_id,option_key,text_html,is_correct,distractor_rationale
+                FROM options WHERE question_id IN ({placeholders}) ORDER BY sort_order,id""",
+            option_keys,
+        ).fetchall():
+            option_map[option["question_id"]].append(dict(option))
+    for item in missed_questions:
+        item["options"] = option_map[item["question_id"]]
+        item["correct_answer_html"] = format_answer(
+            item["question_type"], item["correct_answer"], item["options"],
+            is_correct_key=True,
+            accepted=_fill_blank_grading_values(item)[0] if item["question_type"] == "fill_blank" else None,
+            stem=item["stem_html"],
+        )
     box_counts = {
         row["leitner_box"]: row["count"]
         for row in get_db().execute(
@@ -476,8 +540,9 @@ def missed():
     ).fetchone()["count"]
     return _render_portal(
         "student/missed.html", "Missed questions", "/student/missed",
-        user, track, dual, missed_questions=rows, box_counts=box_counts,
+        user, track, dual, missed_questions=missed_questions, box_counts=box_counts,
         due_count=due_count, selected_subject=subject, subjects=subjects,
+        page=page, pages=pages, total=total,
     )
 
 
@@ -506,7 +571,8 @@ def _due_review_question(user_id, track, subject):
     row = get_db().execute(
         f"""SELECT mq.*,q.question_type,q.stem_html,q.image_path,q.correct_answer_json,
                   q.accepted_text_answers_json,q.hotspot_meta_json,q.rationale_concept,
-                  q.rationale_steps,q.mnemonic,q.track AS question_track,{_IMAGE_COLUMNS}
+                  q.rationale_steps,q.mnemonic,q.track AS question_track,
+                  p.title AS passage_title,p.body_html AS passage_body,{_IMAGE_COLUMNS}
            FROM missed_queue mq JOIN questions q ON q.id=mq.question_id
            LEFT JOIN passages p ON p.id=q.passage_id
            WHERE mq.user_id=? AND mq.track=? AND mq.is_mastered=0
@@ -1396,7 +1462,7 @@ def save_answer(attempt_id):
             raise ValueError("Time delta must be a non-negative number.") from None
         if not math.isfinite(delta) or delta < 0:
             raise ValueError("Time delta must be a non-negative number.")
-        delta = min(60, int(delta))
+        delta = round(min(60, delta), 3)
         eliminated = payload.get("is_eliminated")
         if eliminated is None and previous:
             eliminated = _decode_json(previous["is_eliminated_json"], [])
@@ -1708,6 +1774,25 @@ def _percentile_for(attempt):
     return percentile, population
 
 
+def _group_passage_questions(questions):
+    groups = []
+    for question in questions:
+        passage_id = question.get("passage_id")
+        key = passage_id if passage_id is not None else f"question-{question['id']}"
+        if not groups or groups[-1]["key"] != key:
+            groups.append({
+                "key": key,
+                "passage_title": question.get("passage_title"),
+                "passage_body": question.get("passage_body"),
+                "passage_image_url": question.get("passage_image_url"),
+                "passage_image_alt": question.get("passage_image_alt"),
+                "passage_image_caption": question.get("passage_image_caption"),
+                "questions": [],
+            })
+        groups[-1]["questions"].append(question)
+    return groups
+
+
 @student.route("/student/attempts/<int:attempt_id>/result", methods=["GET", "POST"])
 @role_required(*PORTAL_ROLES)
 def result(attempt_id):
@@ -1758,7 +1843,8 @@ def result(attempt_id):
             review_error = str(exc)
     percentile, population = _percentile_for(attempt_row)
     answer_rows = get_db().execute(
-        f"""SELECT q.id,q.question_type,q.stem_html,q.correct_answer_json,q.image_path,{_IMAGE_COLUMNS},
+        f"""SELECT q.id,q.question_type,q.stem_html,q.correct_answer_json,q.image_path,
+                  q.passage_id,p.title AS passage_title,p.body_html AS passage_body,{_IMAGE_COLUMNS},
                   q.accepted_text_answers_json,q.hotspot_meta_json,q.rationale_concept,
                   q.rationale_steps,q.distractor_notes_json,q.mnemonic,q.is_unscored_pretest,
                   eq.points,eq.question_order,sa.selected_answer_json,sa.first_selected_json,
@@ -1791,11 +1877,13 @@ def result(attempt_id):
         if row["question_type"] == "ordered":
             item["ordered_review"] = ordered_review(item["correct_answer"], item["selected_answer"], item["options"])
         review_questions.append(item)
+    review_groups = _group_passage_questions(review_questions)
     sections = _attempt_sections(attempt_id)
     return _render_portal(
         "student/result.html", f"Results: {attempt_row['exam_title']}",
         f"/student/attempts/{attempt_id}/result", user, track, dual,
-        exam_attempt=attempt_row, questions=review_questions, sections=sections,
+        exam_attempt=attempt_row, questions=review_questions, review_groups=review_groups,
+        sections=sections,
         percentile=percentile, percentile_population=population,
         review_eligible=review_eligible, already_reviewed=already_reviewed,
         review_error=review_error, days_left=days_left,
@@ -1822,28 +1910,35 @@ def _report_data(attempt_id):
     if attempt["status"] == "in_progress":
         abort(409)
     answer_rows = get_db().execute(
-        """SELECT q.id,q.subject,q.subtopic,q.question_type,q.stem_html,
+        f"""SELECT q.id,q.subject,q.subtopic,q.question_type,q.stem_html,
+                  q.passage_id,p.title AS passage_title,p.body_html AS passage_body,
+                  q.image_path,{_IMAGE_COLUMNS},
                   q.correct_answer_json,q.accepted_text_answers_json,q.hotspot_meta_json,
-                  q.rationale_concept,q.rationale_steps,q.mnemonic,q.is_unscored_pretest,
+                  q.rationale_concept,q.rationale_steps,q.distractor_notes_json,q.mnemonic,q.is_unscored_pretest,
                   eq.question_order,sa.selected_answer_json,sa.answer_change_count,
                   sa.time_spent_sec,sa.is_correct
            FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
+           LEFT JOIN passages p ON p.id=q.passage_id
            LEFT JOIN student_answers sa ON sa.attempt_id=? AND sa.question_id=q.id
            WHERE eq.exam_id=? AND q.track=? ORDER BY eq.question_order,eq.id""",
         (attempt_id, attempt["exam_id"], attempt["track"]),
     ).fetchall()
     questions = []
     for row in answer_rows:
-        item = dict(row)
+        item = _attach_attempt_images(dict(row), attempt_id)
         item["selected_answer"] = _decode_json(item["selected_answer_json"], None)
         item["correct_answer"] = _expected_for_grading(row)
         options = get_db().execute(
-            "SELECT option_key,text_html FROM options WHERE question_id=? ORDER BY sort_order,id", (row["id"],)
+            """SELECT option_key,text_html,is_correct,distractor_rationale
+               FROM options WHERE question_id=? ORDER BY sort_order,id""", (row["id"],)
         ).fetchall()
+        item["options"] = [dict(option) for option in options]
         item["correct_answer_html"], item["selected_answer_html"] = _answer_display(
             row, options, item["selected_answer"])
         item["correct_answer_display"], item["selected_answer_display"] = _answer_display(
             row, options, item["selected_answer"], formatter=answer_text)
+        item["distractor_notes_html"] = render_distractor_notes(
+            row["distractor_notes_json"], row["question_type"], item["correct_answer"])
         questions.append(item)
     return viewer, attempt, questions
 
@@ -1857,6 +1952,7 @@ def attempt_report(attempt_id):
         "student/report.html", f"Score report: {attempt_row['exam_title']}",
         f"/student/attempts/{attempt_id}/report", viewer, report_track, False,
         exam_attempt=attempt_row, report_questions=questions,
+        report_groups=_group_passage_questions(questions),
         show_pretest=viewer["role"] != "student",
     )
 
@@ -1885,7 +1981,7 @@ def attempt_report_pdf(attempt_id):
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer
 
     unicode_font = False
     font_path = Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"
@@ -1922,24 +2018,49 @@ def attempt_report_pdf(attempt_id):
         paragraph(f"Track: {track_label(attempt_row['track'])} · Mode: {attempt_row['mode']} · Status: {attempt_row['status']}"),
         paragraph(f"Score: {float(attempt_row['score_pct'] or 0):.1f}% · "
                   f"{attempt_row['correct_count']} correct of {attempt_row['scored_questions']} scored questions"),
-        paragraph(f"Completed: {attempt_row['submitted_at'] or 'Not recorded'}"),
+        paragraph(f"Completed: {format_datetime(attempt_row['submitted_at'], current_app.config.get('DISPLAY_TIME_ZONE', 'Africa/Nairobi'))}"),
         Spacer(1, 8),
     ]
-    for question in questions:
-        heading = f"Question {question['question_order']}"
-        if viewer["role"] != "student":
-            heading += f" · {'Unscored pretest' if question['is_unscored_pretest'] else 'Scored'}"
-        story.append(paragraph(heading, heading_style))
-        story.append(paragraph(question["stem_html"]))
-        story.append(paragraph(f"Your answer: {html.escape(question['selected_answer_display'])}"))
-        story.append(paragraph(f"Correct answer: {html.escape(question['correct_answer_display'])}"))
-        story.append(paragraph(f"Time spent: {question['time_spent_sec'] or 0} sec"))
-        if question["rationale_concept"]:
-            story.append(paragraph(f"Concept: {question['rationale_concept']}"))
-        if question["rationale_steps"]:
-            story.append(paragraph(f"Rationale: {question['rationale_steps']}"))
-        if question["mnemonic"]:
-            story.append(paragraph(f"Memory cue: {question['mnemonic']}"))
+    for group in _group_passage_questions(questions):
+        if group["passage_body"]:
+            story.append(paragraph(group["passage_title"] or "Reading passage", heading_style))
+            for passage_paragraph in re.split(r"\n\s*\n", render_passage_text(group["passage_body"]).__html__()):
+                story.append(paragraph(passage_paragraph))
+        for question in group["questions"]:
+            parts = []
+            heading = f"Question {question['question_order']}"
+            if viewer["role"] != "student":
+                heading += f" · {'Unscored pretest' if question['is_unscored_pretest'] else 'Scored'}"
+            parts.append(paragraph(heading, heading_style))
+            parts.append(paragraph(question["stem_html"]))
+            for option in question["options"]:
+                markers = []
+                selected = question["selected_answer"]
+                if option["is_correct"]:
+                    markers.append("Correct")
+                if selected and (
+                    (question["question_type"] == "mcq" and selected == option["option_key"])
+                    or (question["question_type"] == "sata" and option["option_key"] in selected)
+                ):
+                    markers.append("Your choice")
+                label = f"{option['option_key']}. {_pdf_plain_text(option['text_html'], unicode_font)}"
+                if markers:
+                    label += " [" + ", ".join(markers) + "]"
+                parts.append(paragraph(label))
+                if option.get("distractor_rationale") and not option["is_correct"]:
+                    parts.append(paragraph(f"Why {option['option_key']} is wrong: {option['distractor_rationale']}"))
+            parts.append(paragraph(f"Your answer: {question['selected_answer_display']}"))
+            parts.append(paragraph(f"Correct answer: {question['correct_answer_display']}"))
+            parts.append(paragraph(f"Time spent: {format_duration(question['time_spent_sec'])}"))
+            if question["rationale_concept"]:
+                parts.append(paragraph(f"Concept: {question['rationale_concept']}"))
+            if question["rationale_steps"]:
+                parts.append(paragraph(f"Rationale: {question['rationale_steps']}"))
+            if question["distractor_notes_html"]:
+                parts.append(paragraph(f"Why the wrong answers are wrong: {question['distractor_notes_html']}"))
+            if question["mnemonic"]:
+                parts.append(paragraph(f"Memory cue: {question['mnemonic']}"))
+            story.append(KeepTogether(parts))
     document.build(story)
     response = make_response(buffer.getvalue())
     response.headers["Content-Type"] = "application/pdf"

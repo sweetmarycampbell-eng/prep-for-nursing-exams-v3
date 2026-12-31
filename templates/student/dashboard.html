@@ -5,7 +5,7 @@
     <div class="student-inline">
       <span class="student-badge student-badge--track">{{ 'TEAS 7' if active_track == 'teas7' else 'HESI A2' }}</span>
       {% if track_access.unlocked and track_access.expires_at %}
-        <span class="student-badge">Unlocked · through {{ track_access.expires_at[:10] }}</span>
+        <span class="student-badge">Unlocked · through {{ track_access.expires_at|datetime_display }}</span>
       {% elif track_access.unlocked %}
         <span class="student-badge">{{ track_access.label }}</span>
       {% else %}
@@ -84,11 +84,11 @@
       <p>Build momentum through short subject-based practice tests.</p>
       <a class="student-card-link" href="{{ url_for('student.practice') }}">Browse practice tests</a>
     </article>
-    <article class="student-card">
+    {% if published_sections.simulations %}<article class="student-card">
       <p class="portal-kicker">Exam readiness</p><h2>Full simulations</h2>
       <p>Preview section timing and complete published simulations for your track.</p>
       <a class="student-card-link" href="{{ url_for('student.simulations') }}">View simulations</a>
-    </article>
+    </article>{% endif %}
   </section>
 </div>
 {% endblock %}

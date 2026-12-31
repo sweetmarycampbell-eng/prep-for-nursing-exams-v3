@@ -138,7 +138,7 @@
       return false;
     }
     const pending = elapsed.get(card) || 0;
-    const delta = Math.min(60, Math.floor(pending));
+    const delta = Math.min(60, Math.floor(pending * 1000) / 1000);
     const confidence = card.querySelector("[data-confidence]")?.value || null;
     const body = {
       question_id: Number(card.dataset.questionId),
@@ -167,7 +167,7 @@
         if (response.status === 409) throw new Error(data.error || "This section is locked.");
         throw new Error(data.error || "Could not save your answer.");
       }
-      elapsed.set(card, Math.max(0, pending - delta));
+      elapsed.set(card, Math.max(0, (elapsed.get(card) || 0) - delta));
       card.dataset.initialFlagged = card.dataset.initialFlagged || "0";
       setNavigatorState(card, cards.indexOf(card));
       updateStatus("saved");
@@ -584,12 +584,17 @@
     }
   });
 
+  let lastElapsedTick = performance.now();
   window.setInterval(() => {
+    const now = performance.now();
+    const delta = Math.max(0, Math.min(1, (now - lastElapsedTick) / 1000));
+    lastElapsedTick = now;
     const card = currentCard();
-    elapsed.set(card, (elapsed.get(card) || 0) + 1);
+    elapsed.set(card, (elapsed.get(card) || 0) + delta);
     const seconds = elapsed.get(card) || 0;
     if (seconds >= 10 && !saving) save(card);
-  }, 1000);
+  }, 250);
+  document.addEventListener("visibilitychange", () => { lastElapsedTick = performance.now(); });
   window.addEventListener("online", () => save(currentCard()));
   window.setInterval(async () => {
     const now = Date.now();

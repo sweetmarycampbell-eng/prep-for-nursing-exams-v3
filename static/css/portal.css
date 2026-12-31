@@ -283,6 +283,9 @@ html[data-font-scale="lg"] { --portal-scale: 1.08; }
   .portal-quick-links { width: 100%; }
   .portal-quick-links .button { width: 100%; }
 }
+@media (max-width: 319px) {
+  body.portal-body { min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .portal-body, .portal-sidebar { transition: none; }
 }

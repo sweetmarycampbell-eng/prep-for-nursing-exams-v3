@@ -64,7 +64,7 @@
           {{ question_figure(question) }}
           {% if question.passage_id and (question.passage_body or question.passage_image_url) %}
           <template data-passage-template="{{ question.passage_id }}">
-            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|rich_text }}{{ passage_figure(question) }}
+            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|passage_text }}{{ passage_figure(question) }}
           </template>
           {% endif %}
           {% if question.question_type in ('mcq','sata') %}

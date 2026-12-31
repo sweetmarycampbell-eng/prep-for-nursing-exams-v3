@@ -9,8 +9,9 @@ import pytest
 
 from db import get_db, utcnow
 from exam_display import (
-    answer_text, format_answer, ordered_review, render_distractor_notes,
-    render_inline_text, render_rich_text, track_label,
+    answer_text, format_answer, format_datetime, format_duration, ordinal,
+    ordered_review, render_distractor_notes, render_inline_text,
+    render_passage_text, render_rich_text, track_label,
 )
 from security import sanitize_html
 
@@ -145,6 +146,29 @@ def test_track_labels():
     assert track_label("teas7") == "TEAS 7" and track_label("hesi_a2") == "HESI A2"
 
 
+def test_ordinal_suffixes_for_zero_through_125_and_teens():
+    for number in range(126):
+        last_two = number % 100
+        suffix = "th" if 11 <= last_two <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+        assert ordinal(number) == f"{number}{suffix}"
+    assert [ordinal(n) for n in (11, 12, 13, 21, 22, 23, 72, 81, 101, 111, 112, 113)] == [
+        "11th", "12th", "13th", "21st", "22nd", "23rd",
+        "72nd", "81st", "101st", "111th", "112th", "113th",
+    ]
+
+
+def test_datetime_duration_and_passage_paragraph_display():
+    assert format_datetime("2026-12-31T00:20:21.985530+00:00") == "31 Dec 2026, 3:20 AM (EAT)"
+    assert format_duration(None) == "—"
+    assert format_duration(0) == "—"
+    assert format_duration(0.25) == "<1 sec"
+    assert format_duration(2) == "2 sec"
+    passage = str(render_passage_text("First <script>alert(1)</script>\n\nSecond &amp; final"))
+    assert passage.count('class="passage-paragraph-number"') == 2
+    assert ">1</span>" in passage and ">2</span>" in passage
+    assert "<script>" not in passage and "&lt;script&gt;" in passage
+
+
 # Pages
 
 def _login(app, client, track="teas7", grants=(), role="student"):
@@ -242,7 +266,9 @@ def test_passage_and_sections(app, client):
     _login(app, client)
     url = _start(client, _exam(app, [_question(app, passage="One\n\n*Note*"), _question(app)], sections=2))
     page = _page(client, url)
-    assert "data-passage-pane" in page and "<h2>T &amp; U</h2><p>One</p><p><em>Note</em></p>" in page
+    assert "data-passage-pane" in page and "<h2>T &amp; U</h2>" in page
+    assert '<p class="passage-paragraph"><span class="passage-paragraph-number" aria-label="Paragraph 1">1</span>One</p>' in page
+    assert '<p class="passage-paragraph"><span class="passage-paragraph-number" aria-label="Paragraph 2">2</span><em>Note</em></p>' in page
     assert 'data-has-next-section="true"' in page
     assert client.post(url + "/next-section", json={}).get_json()["next_url"] == url
     assert 'data-has-next-section="false"' in _page(client, url)
@@ -270,6 +296,40 @@ def test_feedback_and_results(app, client):
     assert page.count(">Correct answer</span>") == 1
     for text in (page, _page(client, url + "/report")):
         assert "[&#39;" not in text and "&#34;B&#34;" not in text
+
+
+def test_result_and_report_have_passage_groups_and_keyboard_navigator(app, client):
+    _login(app, client)
+    qids = [
+        _question(app, passage="Passage A paragraph one.\n\nPassage A paragraph two.", stem="Question A1", notes={"B": "Wrong because it misses the main idea."}),
+        _question(app, passage="Passage A paragraph one.\n\nPassage A paragraph two.", stem="Question A2"),
+        _question(app, passage="Passage B paragraph one.", stem="Question B1"),
+        _question(app, passage="Passage B paragraph one.", stem="Question B2"),
+    ]
+    with app.app_context():
+        db = get_db()
+        passage_a = db.execute("SELECT passage_id FROM questions WHERE id=?", (qids[0],)).fetchone()[0]
+        passage_b = db.execute("SELECT passage_id FROM questions WHERE id=?", (qids[2],)).fetchone()[0]
+        db.execute("UPDATE questions SET passage_id=? WHERE id=?", (passage_a, qids[1]))
+        db.execute("UPDATE questions SET passage_id=? WHERE id=?", (passage_b, qids[3]))
+        db.commit()
+    url = _start(client, _exam(app, qids), "timed")
+    attempt_id = url.split("/")[-1]
+    live_page = _page(client, url)
+    positions = [live_page.index(f'data-question-id="{qid}"') for qid in qids]
+    assert positions == sorted(positions)
+    client.post(url + "/submit")
+    result = _page(client, url + "/result")
+    report = _page(client, url + "/report")
+    assert 'aria-label="Jump to question"' in result and 'href="#q-1"' in result
+    assert 'href="#portal-main">Back to top</a>' in result
+    assert result.count('class="result-passage"') == 2
+    assert "Passage A paragraph one." in result and "Paragraph 1" in result and "Paragraph 2" in result
+    assert f'id="q-1"' in result and f'id="q-4"' in result
+    assert report.count('class="result-passage"') == 2
+    assert "Answer options" in report and "Memory cue:" in report
+    assert "Why the wrong answers are wrong:" in report
+    assert client.get(f"/student/attempts/{attempt_id}/report.pdf").data.startswith(b"%PDF")
 
 
 def test_track_names_on_pages(app, client):

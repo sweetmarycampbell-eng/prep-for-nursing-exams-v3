@@ -14,7 +14,7 @@
       <h2>{{ item.label }}</h2>
       {% if item.unlocked %}
         <p><span class="student-badge student-badge--track">Unlocked</span></p>
-        <p>{% if item.permanent %}No expiry date recorded{% elif item.expires_at %}Access expires {{ item.expires_at }}{% else %}Access active{% endif %}</p>
+        <p>{% if item.permanent %}No expiry date recorded{% elif item.expires_at %}Access expires {{ item.expires_at|datetime_display }}{% else %}Access active{% endif %}</p>
       {% else %}
         <p><span class="student-badge">Free access</span></p>
         <p>Unlock this track to access its full practice library.</p>

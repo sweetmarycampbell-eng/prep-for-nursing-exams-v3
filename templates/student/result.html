@@ -13,7 +13,7 @@
       <div class="student-kpi"><strong>{{ exam_attempt.wrong_count }}</strong><span>Incorrect</span></div>
     </div>
     {% if percentile is not none %}
-    <p class="student-percentile"><strong>{{ percentile }}th percentile</strong> · Platform practice percentile (not an official ATI/Elsevier percentile), based on {{ percentile_population }} submitted attempts.</p>
+    <p class="student-percentile"><strong>{{ percentile|ordinal }} percentile</strong> · Platform practice percentile (not an official ATI/Elsevier percentile), based on {{ percentile_population }} submitted attempts.</p>
     {% else %}<p class="student-percentile">Not enough platform attempts yet to calculate a practice percentile.</p>{% endif %}
     <div class="student-actions"><a class="student-button" href="{{ url_for('student.history') }}">Back to history</a><a class="student-button" href="{{ url_for('student.practice') }}">Continue studying</a><a class="student-button student-button--primary" href="{{ url_for('student.attempt_report',attempt_id=exam_attempt.id) }}">Printable score report</a></div>
   </section>
@@ -41,17 +41,30 @@
 
   <section class="student-card">
     <p class="portal-kicker">Review each response</p><h2>Question-by-question review</h2>
-    {% for question in questions %}
-    <article class="result-question">
+    <nav class="question-jump-nav" aria-label="Jump to question">
+      <a href="#portal-main">Back to top</a>
+      {% for question in questions %}
+      <a href="#q-{{ question.question_order }}" aria-label="Question {{ question.question_order }}: {{ 'correct' if question.is_correct else 'incorrect' if question.is_correct is not none else 'unanswered' }}" class="question-jump-link {% if question.is_correct %}result-correct{% elif question.is_correct is not none %}result-wrong{% else %}question-jump-unanswered{% endif %}">{{ question.question_order }} <span aria-hidden="true">{{ '✓' if question.is_correct else '×' if question.is_correct is not none else '–' }}</span></a>
+      {% endfor %}
+    </nav>
+    {% for group in review_groups %}
+    {% if group.passage_body or group.passage_image_url %}
+    <details class="result-passage">
+      <summary>{{ group.passage_title or 'Reading passage' }} · Questions {{ group.questions[0].question_order }}–{{ group.questions[-1].question_order }}</summary>
+      {% if group.passage_body %}<div class="rich-text">{{ group.passage_body|passage_text }}</div>{% endif %}
+      {% if group.passage_image_url %}{{ figure(group.passage_image_url, group.passage_image_alt or 'Passage image', group.passage_image_caption, 'passage') }}{% endif %}
+    </details>
+    {% endif %}
+    {% for question in group.questions %}
+    <article class="result-question" id="q-{{ question.question_order }}">
       <header class="student-inline">
-        <span class="student-badge">Question {{ loop.index }}</span>
+        <span class="student-badge">Question {{ question.question_order }}</span>
         {% if question.is_correct %}<span class="student-badge result-correct">Correct</span>
         {% elif question.is_correct is not none %}<span class="student-badge result-wrong">Incorrect</span>
         {% else %}<span class="student-badge">Unanswered</span>{% endif %}
-        <span class="student-badge">{{ question.time_spent_sec or 0 }} sec</span>
+        <span class="student-badge">{{ question.time_spent_sec|duration_display }}</span>
         {% if question.answer_change_count %}<span class="student-badge">Changed {{ question.answer_change_count }} time{{ 's' if question.answer_change_count != 1 else '' }}</span>{% endif %}
       </header>
-      {{ passage_figure(question) }}
       <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
       {% if question.image_url %}{{ figure(question.image_url, question.image_alt or 'Question diagram', question.image_caption) }}{% endif %}
       <div class="answer-line rich-text"><strong>Your answer:</strong> {{ question.selected_answer_html }}</div>
@@ -83,7 +96,9 @@
       {% if question.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ question.mnemonic|rich_text }}</div>{% endif %}
       <button class="student-button" type="button" data-result-flag="{{ question.id }}">Report issue</button>
     </article>
-    {% else %}<p class="student-empty">No questions were attached to this attempt.</p>{% endfor %}
+    {% endfor %}
+    {% endfor %}
+    {% if not questions %}<p class="student-empty">No questions were attached to this attempt.</p>{% endif %}
   </section>
 </div>
 <dialog class="student-modal" data-result-flag-dialog aria-labelledby="result-flag-title">

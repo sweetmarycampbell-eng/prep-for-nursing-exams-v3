@@ -28,14 +28,34 @@
       {% if item.subtopic %}<span class="student-badge">{{ item.subtopic }}</span>{% endif %}
       {% if item.is_mastered %}<span class="student-badge">Mastered</span>{% else %}<span class="student-badge">Box {{ item.leitner_box }}</span>{% endif %}
     </div>
+    {% if item.passage_body %}
+    <details class="missed-passage">
+      <summary>{{ item.passage_title or 'Reading passage' }}</summary>
+      <div class="rich-text">{{ item.passage_body|passage_text }}</div>
+      {% if item.passage_image_url %}<img class="content-figure" src="{{ item.passage_image_url }}" alt="{{ item.passage_image_alt or 'Passage image' }}">{% endif %}
+    </details>
+    {% endif %}
     <div class="rich-text">{{ item.stem_html|rich_text }}</div>
-    {% if item.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ item.rationale_concept|rich_text }}</div>{% endif %}
-    {% if item.rationale_steps %}<div class="result-rationale rich-text"><strong>Review:</strong> {{ item.rationale_steps|rich_text }}</div>{% endif %}
-    <p class="portal-muted">Next review: {{ item.next_review_at or 'Not scheduled' }}</p>
+    <details class="missed-answer">
+      <summary>Show answer and rationale</summary>
+      <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ item.correct_answer_html }}</div>
+      {% if item.options and item.question_type in ('mcq','sata') %}<ul class="result-options">{% for option in item.options %}<li class="{% if option.is_correct %}result-option-correct{% endif %}"><strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}{% if option.is_correct %}<span class="student-badge result-correct">Correct answer</span>{% endif %}{% if option.distractor_rationale and not option.is_correct %}<div class="rich-text">{{ option.distractor_rationale|rich_text }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if item.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ item.rationale_concept|rich_text }}</div>{% endif %}
+      {% if item.rationale_steps %}<div class="result-rationale rich-text"><strong>Review:</strong> {{ item.rationale_steps|rich_text }}</div>{% endif %}
+      {% if item.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ item.mnemonic|rich_text }}</div>{% endif %}
+    </details>
+    <p class="portal-muted">Next review: {{ item.next_review_at|datetime_display }}</p>
     <button class="student-button" type="button" data-open-flag="{{ item.question_id }}">Report an issue</button>
   </article>
   {% else %}<p class="student-empty">No missed questions match this subject. Incorrect scored answers appear here after you submit an attempt.</p>{% endfor %}
 </div>
+{% if pages > 1 %}
+<nav class="missed-pagination" aria-label="Missed question pages">
+  {% if page > 1 %}<a class="student-button" href="{{ url_for('student.missed',subject=selected_subject,page=page-1) }}">Previous</a>{% endif %}
+  <span>Page {{ page }} of {{ pages }} · {{ total }} questions</span>
+  {% if page < pages %}<a class="student-button" href="{{ url_for('student.missed',subject=selected_subject,page=page+1) }}">Next</a>{% endif %}
+</nav>
+{% endif %}
 <dialog class="student-modal" data-flag-dialog aria-labelledby="flag-title">
   <form method="post" action="#" data-flag-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="attempt_id" value="">

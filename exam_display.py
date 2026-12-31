@@ -7,6 +7,8 @@ escapes the text exactly once, and only then adds its own markup.
 import html
 import json
 import re
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from markupsafe import Markup
 
@@ -310,6 +312,21 @@ def render_rich_text(value):
     return Markup("".join(out))
 
 
+def render_passage_text(value):
+    """Render a passage with visible paragraph numbering, using trusted output only."""
+    rendered = str(render_rich_text(value))
+    counter = [0]
+
+    def number_paragraph(match):
+        counter[0] += 1
+        return (
+            '<p class="passage-paragraph"><span class="passage-paragraph-number" '
+            'aria-label="Paragraph {}">{}</span>'.format(counter[0], counter[0])
+        )
+
+    return Markup(re.sub(r"<p(?:\s[^>]*)?>", number_paragraph, rendered))
+
+
 def render_inline_text(value):
     """Render short text such as an answer choice without block elements."""
     text = _prepare(value)
@@ -326,6 +343,53 @@ def track_label(track):
     if not track:
         return ""
     return TRACK_LABELS.get(str(track), str(track).replace("_", " ").upper())
+
+
+def ordinal(value):
+    """Return an English ordinal for an integer."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    last_two = number % 100
+    suffix = "th" if 11 <= last_two <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+    return f"{number}{suffix}"
+
+
+def format_datetime(value, display_timezone="Africa/Nairobi"):
+    """Format ISO dates/timestamps in the configured display timezone."""
+    if not value:
+        return "—"
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value.strftime("%d %b %Y")
+    try:
+        parsed = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return str(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    try:
+        parsed = parsed.astimezone(ZoneInfo(display_timezone))
+    except (ZoneInfoNotFoundError, TypeError):
+        parsed = parsed.astimezone(timezone.utc)
+    hour = parsed.strftime("%I").lstrip("0") or "12"
+    return f"{parsed.strftime('%d %b %Y')}, {hour}:{parsed.strftime('%M %p')} ({parsed.strftime('%Z')})"
+
+
+def format_duration(value):
+    if value is None:
+        return "—"
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if seconds <= 0:
+        return "—"
+    if seconds < 1:
+        return "<1 sec"
+    if seconds.is_integer():
+        return f"{int(seconds)} sec"
+    return f"{seconds:.1f} sec"
 
 
 def _load(value):
@@ -517,6 +581,12 @@ def render_distractor_notes(value, question_type=None, correct=None):
 
 def register_filters(app):
     app.jinja_env.filters["rich_text"] = render_rich_text
+    app.jinja_env.filters["passage_text"] = render_passage_text
     app.jinja_env.filters["inline_text"] = render_inline_text
     app.jinja_env.filters["plain_text"] = plain_text
     app.jinja_env.filters["track_label"] = track_label
+    app.jinja_env.filters["ordinal"] = ordinal
+    app.jinja_env.filters["datetime_display"] = lambda value: format_datetime(
+        value, app.config.get("DISPLAY_TIME_ZONE", "Africa/Nairobi")
+    )
+    app.jinja_env.filters["duration_display"] = format_duration

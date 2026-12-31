@@ -4,7 +4,7 @@
   <section class="student-hero">
     <p class="portal-kicker">{{ exam_attempt.track|track_label }} · {{ exam_attempt.status|title }}</p>
     <h2>{{ exam_attempt.exam_title }} — Score Report</h2>
-    <p>{{ exam_attempt.student_name or exam_attempt.student_email }} · Completed {{ exam_attempt.submitted_at or 'date unavailable' }}</p>
+    <p>{{ exam_attempt.student_name or exam_attempt.student_email }} · Completed {{ exam_attempt.submitted_at|datetime_display }}</p>
     <div class="student-kpis">
       <div class="student-kpi"><strong>{{ '%.1f'|format(exam_attempt.score_pct or 0) }}%</strong><span>Score</span></div>
       <div class="student-kpi"><strong>{{ exam_attempt.correct_count }} / {{ exam_attempt.scored_questions }}</strong><span>Correct</span></div>
@@ -17,16 +17,40 @@
   </section>
   <section class="student-card">
     <h2>Question review</h2>
-    {% for question in report_questions %}
-      <article class="result-question">
+    {% for group in report_groups %}
+      {% if group.passage_body or group.passage_image_url %}
+      <details class="result-passage">
+        <summary>{{ group.passage_title or 'Reading passage' }} · Questions {{ group.questions[0].question_order }}–{{ group.questions[-1].question_order }}</summary>
+        {% if group.passage_body %}<div class="rich-text">{{ group.passage_body|passage_text }}</div>{% endif %}
+        {% if group.passage_image_url %}<img class="content-figure" src="{{ group.passage_image_url }}" alt="{{ group.passage_image_alt or 'Passage image' }}">{% endif %}
+      </details>
+      {% endif %}
+      {% for question in group.questions %}
+      <article class="result-question" id="q-{{ question.question_order }}">
         <h3>Question {{ question.question_order }}{% if show_pretest and question.is_unscored_pretest %} · Unscored pretest{% endif %}</h3>
         <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
+        {% if question.image_url %}<img class="content-figure" src="{{ question.image_url }}" alt="{{ question.image_alt or 'Question image' }}">{% endif %}
+        {% if question.options %}
+        <h4>Answer options</h4>
+        <ul class="result-options">{% for option in question.options %}
+          {% set chosen = question.selected_answer and ((question.question_type == 'mcq' and question.selected_answer == option.option_key) or (question.question_type == 'sata' and option.option_key in question.selected_answer)) %}
+          <li class="{% if option.is_correct %}result-option-correct{% elif chosen %}result-option-wrong{% endif %}">
+            <strong>{{ option.option_key }}.</strong> {{ option.text_html|inline_text }}
+            {% if option.is_correct %}<span class="student-badge result-correct">Correct answer</span>{% endif %}
+            {% if chosen %}<span class="student-badge {{ 'result-correct' if option.is_correct else 'result-wrong' }}">Your answer</span>{% endif %}
+            {% if option.distractor_rationale and not option.is_correct %}<div class="rich-text">{{ option.distractor_rationale|rich_text }}</div>{% endif %}
+          </li>
+        {% endfor %}</ul>
+        {% endif %}
         <div class="answer-line rich-text"><strong>Your answer:</strong> {{ question.selected_answer_html }}</div>
-      <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ question.correct_answer_html }}</div>
-        <p><strong>Time:</strong> {{ question.time_spent_sec or 0 }} sec{% if question.answer_change_count %} · Changed {{ question.answer_change_count }} time(s){% endif %}</p>
+        <div class="answer-line rich-text"><strong>Correct answer:</strong> {{ question.correct_answer_html }}</div>
+        <p><strong>Time:</strong> {{ question.time_spent_sec|duration_display }}{% if question.answer_change_count %} · Changed {{ question.answer_change_count }} time(s){% endif %}</p>
         {% if question.rationale_concept %}<div class="result-rationale rich-text"><strong>Concept:</strong> {{ question.rationale_concept|rich_text }}</div>{% endif %}
         {% if question.rationale_steps %}<div class="result-rationale rich-text"><strong>Rationale:</strong> {{ question.rationale_steps|rich_text }}</div>{% endif %}
+        {% if question.distractor_notes_html %}<div class="result-rationale rich-text"><strong>Why the wrong answers are wrong:</strong> {{ question.distractor_notes_html }}</div>{% endif %}
+        {% if question.mnemonic %}<div class="result-rationale rich-text"><strong>Memory cue:</strong> {{ question.mnemonic|rich_text }}</div>{% endif %}
       </article>
+      {% endfor %}
     {% endfor %}
   </section>
 </div>
@@ -36,6 +60,9 @@
   .portal-main { margin:0 !important; }
   .portal-content { max-width:none !important; padding:0 !important; }
   .student-card,.student-hero,.result-question { break-inside:avoid; box-shadow:none !important; }
+  .result-passage { break-inside:avoid; }
+  .result-passage:not([open]) > :not(summary) { display:block !important; }
+  .result-passage > summary { display:none; }
   body { background:var(--surface) !important; color:var(--ink) !important; }
 }
 </style>

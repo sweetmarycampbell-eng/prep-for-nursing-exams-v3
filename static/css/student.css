@@ -112,6 +112,14 @@
 .student-button--primary { border-color: var(--track-accent); background: var(--track-accent); color: var(--color-on-accent); }
 .student-button:hover, .student-modal button:hover { border-color: var(--track-accent); }
 .student-button:focus-visible, .student-modal button:focus-visible, .student-form :focus-visible { outline: 3px solid rgba(var(--track-rgb), 0.35); outline-offset: 2px; }
+.passage-paragraph-number { display: inline-block; min-width: 1.8em; margin-right: .4em; color: var(--portal-muted); font-weight: 700; }
+.question-jump-nav, .missed-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.question-jump-nav { position: sticky; top: .5rem; z-index: 4; padding: .65rem; border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface); }
+.question-jump-link { display: inline-grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; padding: .25rem; border: 1px solid var(--portal-border); border-radius: 8px; color: var(--portal-ink); text-decoration: none; }
+.question-jump-link:focus-visible, .question-jump-nav a:focus-visible, .missed-pagination a:focus-visible { outline: 3px solid var(--track-accent); outline-offset: 2px; }
+.result-passage, .missed-passage, .missed-answer { margin-block: .75rem; padding: .75rem; border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-surface); }
+.result-passage > summary, .missed-passage > summary, .missed-answer > summary { cursor: pointer; font-weight: 700; }
+.result-question { scroll-margin-top: 6rem; }
 
 @media (max-width: 900px) {
   .student-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -124,6 +132,8 @@
   .student-form.missed-filter { align-items: stretch; flex-direction: column; }
   .missed-review-action { margin-top: 0; }
   .leitner-order-list li { align-items: flex-start; flex-direction: column; }
+  .question-jump-nav { position: static; }
+  .question-jump-link { min-width: 2.75rem; min-height: 2.75rem; }
 }
 
 /* Rendered exam content */

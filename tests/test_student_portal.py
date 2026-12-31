@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
+import pytest
 from db import get_db, utcnow
 
 
@@ -560,3 +561,66 @@ def test_inactive_and_expired_track_grants_cannot_switch_and_paid_access_expires
     question = _create_question(app, track="teas7", subject="Reading")
     paid_exam = _create_exam(app, [question], free=False)
     assert paid_client.get(f"/student/exams/{paid_exam}").status_code == 302
+
+
+def test_timed_answer_time_accumulates_fractional_seconds_across_saves(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    _as_user(client, user_id, token)
+    question_id = _create_question(app)
+    exam_id = _create_exam(app, [question_id])
+    attempt_id = _start(client, exam_id, "timed")
+    assert _save(client, attempt_id, question_id, "A", time_delta_sec=0.4).status_code == 200
+    assert _save(client, attempt_id, question_id, "B", time_delta_sec=0.6).status_code == 200
+    with app.app_context():
+        seconds = get_db().execute(
+            "SELECT time_spent_sec FROM student_answers WHERE attempt_id=? AND question_id=?",
+            (attempt_id, question_id),
+        ).fetchone()[0]
+        assert seconds == pytest.approx(1.0)
+
+
+def test_missed_questions_are_paginated_and_answers_start_collapsed(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    _as_user(client, user_id, token)
+    now = utcnow()
+    passage_id = None
+    for index in range(21):
+        question_id = _create_question(app, stem=f"Missed item {index}", subject="Reading")
+        with app.app_context():
+            if index == 0:
+                passage_id = get_db().execute(
+                    """INSERT INTO passages(track,subject,title,body_html,created_at)
+                       VALUES ('teas7','Reading','Missed reading passage',?,?)""",
+                    ("Paragraph one.\n\nParagraph two.", now),
+                ).lastrowid
+                get_db().execute("UPDATE questions SET passage_id=? WHERE id=?", (passage_id, question_id))
+            get_db().execute(
+                """INSERT INTO missed_queue(user_id,question_id,track,subject,leitner_box,
+                   last_missed_at,next_review_at) VALUES (?,?, 'teas7','Reading',1,?,?)""",
+                (user_id, question_id, now, now),
+            )
+            get_db().commit()
+    first = client.get("/student/missed?subject=Reading")
+    second = client.get("/student/missed?subject=Reading&page=2")
+    first_html, second_html = first.get_data(as_text=True), second.get_data(as_text=True)
+    assert first.status_code == second.status_code == 200
+    assert first_html.count("Show answer and rationale") == 20
+    assert second_html.count("Show answer and rationale") == 1
+    assert "Next review: " in first_html and "(EAT)" in first_html
+    assert "Target:" not in first_html and "Skip and Return" not in first_html
+    assert '<details class="missed-answer">' in first_html
+    assert '<details class="missed-passage">' in first_html
+    assert "Paragraph 1" in first_html and "Paragraph 2" in first_html
+    assert 'subject=Reading' in second_html and "Page 2 of 2" in second_html
+
+
+def test_empty_student_sections_are_not_promoted_on_dashboard_or_sidebar(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    _as_user(client, user_id, token)
+    html = client.get("/student").get_data(as_text=True)
+    assert "Full simulations" not in html
+    assert ">Flashcards</a>" not in html
+    assert ">Study Resources</a>" not in html

@@ -6,7 +6,7 @@
     <thead><tr><th>Exam</th><th>Mode</th><th>Status</th><th>Started</th><th>Score</th><th></th></tr></thead>
     <tbody>{% for item in attempts %}
       <tr><td>{{ item.title }}</td><td>{{ item.mode|title }}</td><td>{{ item.status|replace('_',' ')|title }}</td>
-        <td>{{ item.started_at[:16]|replace('T',' ') }}</td><td>{% if item.score_pct is not none %}{{ '%.1f'|format(item.score_pct) }}%{% else %}—{% endif %}</td>
+        <td>{{ item.started_at|datetime_display }}</td><td>{% if item.score_pct is not none %}{{ '%.1f'|format(item.score_pct) }}%{% else %}—{% endif %}</td>
         <td>{% if item.status == 'in_progress' %}<a href="{{ url_for('student.attempt', attempt_id=item.id) }}">Resume</a>{% elif item.status in ('submitted','expired') %}<a href="{{ url_for('student.result', attempt_id=item.id) }}">Review</a>{% endif %}</td></tr>
     {% else %}<tr><td colspan="6">No attempts recorded yet.</td></tr>{% endfor %}</tbody>
   </table></div>
