@@ -2,7 +2,7 @@
 {% block content %}
 <section class="page-hero page-hero--compact container"><div class="page-hero-copy">
   <p class="eyebrow">Free practice, no pressure</p><h1>Free TEAS 7 and HESI A2 Practice Tests</h1>
-  <p class="hero-lede">Start your nursing entrance exam practice at no cost. Read free TEAS 7 sample questions with answers right away, or create a free account to take a full timed practice test.</p>
+  <p class="hero-lede">{% if track_filter == 'hesi_a2' %}Start your HESI A2 practice at no cost. Create a free account to take a full timed practice test and review your progress.{% elif track_filter == 'teas7' %}Start your TEAS 7 practice at no cost. Read free sample questions with answers right away, or create a free account to take a full timed practice test.{% else %}Start your nursing entrance exam practice at no cost. Read free TEAS 7 sample questions with answers right away, or create a free account to take a full timed practice test.{% endif %}</p>
   <div class="hero-actions"><a class="button button--teas" href="/register?track=teas7">Create a free TEAS 7 account</a><a class="button button--hesi" href="/register?track=hesi_a2">Create a free HESI A2 account</a></div>
   <p class="hero-note">A free account is required to save scores and track weak subtopics. Already have an account? <a href="/login{% if track_filter %}?track={{ track_filter }}{% endif %}">Log in</a></p>
 </div></section>

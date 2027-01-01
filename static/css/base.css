@@ -112,6 +112,9 @@ details > p { padding-right: 28px; margin-bottom: 18px; }
   .hero-actions > .button { flex: 1 1 100%; }
   th, td { padding: 13px 14px; }
 }
+@media (max-width: 319px) {
+  body { min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important; animation-duration: 0.01ms !important;

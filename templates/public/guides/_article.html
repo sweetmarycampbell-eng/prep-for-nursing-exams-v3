@@ -28,8 +28,12 @@
 </article>
 <section class="section section--soft"><div class="container final-cta">
   <p class="eyebrow">Start practicing</p>
-  <h2>Find out where you stand.</h2>
-  <p>Create a free account to take a full timed TEAS 7 practice test and see your score.</p>
-  <div class="hero-actions"><a class="button button--teas" href="{{ '/login?track=teas7' if session.get('user_id') else '/register?track=teas7' }}">Take a free TEAS 7 practice test</a><a class="text-link" href="{{ url_for('public.free_practice') }}">See all free practice</a></div>
+  <h2>Choose your exam track.</h2>
+  <p>Create a free account to take a full timed practice test and see your score.</p>
+  <div class="hero-actions">
+    <a class="button button--teas" href="{{ url_for('auth.login', track='teas7') if session.get('user_id') else url_for('auth.register', track='teas7') }}">Practice for the TEAS 7</a>
+    <a class="button button--hesi" href="{{ url_for('auth.login', track='hesi_a2') if session.get('user_id') else url_for('auth.register', track='hesi_a2') }}">Practice for the HESI A2</a>
+    <a class="text-link" href="{{ url_for('public.free_practice') }}">See all free practice</a>
+  </div>
 </div></section>
 {% endblock %}

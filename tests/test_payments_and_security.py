@@ -131,6 +131,18 @@ def test_checkout_uses_server_catalog_and_handles_unconfigured_provider(app, mon
         assert tuple(pending[:5]) == (8900, "USD", 60, "hesi_a2", "pending")
         assert pending["reference"].startswith("PFNE-")
 
+    teas_checkout = client.post(
+        "/billing/checkout", data={"plan_id": "days_30", "track": "teas7"}
+    )
+    assert teas_checkout.status_code == 302
+    assert teas_checkout.location == "https://checkout.paystack.com/one-time"
+    bundle_checkout = client.post(
+        "/billing/checkout", data={"plan_id": "days_30", "track": "bundle"}
+    )
+    assert bundle_checkout.status_code == 400
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 2
+
     app.config["PAYSTACK_SECRET_KEY"] = ""
     unavailable = client.post(
         "/billing/checkout", data={"plan_id": "days_30", "track": "teas7"}
@@ -139,7 +151,7 @@ def test_checkout_uses_server_catalog_and_handles_unconfigured_provider(app, mon
     message = client.get("/pricing?track=teas7").get_data(as_text=True)
     assert "Online checkout is not configured yet." in message
     with app.app_context():
-        assert get_db().execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 1
+        assert get_db().execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 2
 
 
 @pytest.mark.parametrize("track", ["teas7", "hesi_a2", "bundle"])

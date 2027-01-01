@@ -28,7 +28,7 @@ from payments_service import (
 from security import login_required
 
 payments = Blueprint("payments", __name__)
-VALID_TRACKS = {"teas7", "hesi_a2", "bundle"}
+PURCHASABLE_TRACKS = {"teas7", "hesi_a2"}
 
 
 def _payment_user():
@@ -107,7 +107,7 @@ def checkout():
     user = _payment_user()
     plan_id = request.form.get("plan_id", "")
     track = request.form.get("track", "")
-    if plan_id not in config.PLAN_CATALOG or track not in VALID_TRACKS:
+    if plan_id not in config.PLAN_CATALOG or track not in PURCHASABLE_TRACKS:
         abort(400)
     if not current_app.config.get("PAYSTACK_SECRET_KEY"):
         flash("Online checkout is not configured yet.", "warning")

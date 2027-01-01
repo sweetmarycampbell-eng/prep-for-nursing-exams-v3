@@ -245,7 +245,9 @@ def register():
         ref_code = (request.form.get("ref", "") or "").strip().upper()[:32]
         next_url = safe_exam_next(request.form.get("next", ""))
         _, normalized_email = parseaddr(email)
-        if not normalized_email or normalized_email != email or len(email) > 254 or not re.fullmatch(
+        if not track:
+            error = "Choose an exam track."
+        elif not normalized_email or normalized_email != email or len(email) > 254 or not re.fullmatch(
             r"[^@\s]+@[^@\s]+\.[^@\s]+", email
         ):
             error = "Enter a valid email address."

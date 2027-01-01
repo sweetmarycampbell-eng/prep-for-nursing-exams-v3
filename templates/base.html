@@ -51,7 +51,7 @@
         </div>
         <div class="nav-actions">
           <a class="nav-login" href="/login">Log In</a>
-          <a class="button button--small" href="/register?track=teas7">Get Started</a>
+          <a class="button button--small" href="{{ url_for('auth.register', track=page_track) if page_track else url_for('auth.register') }}">Get Started</a>
         </div>
       </div>
     </nav>

@@ -54,6 +54,60 @@ def test_public_brand_marks_and_favicon_use_current_logo_assets(client):
     assert image.data.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_header_get_started_follows_track_context_without_neutral_default(client):
+    hesi = client.get("/hesi-a2").get_data(as_text=True)
+    assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in hesi
+    assert 'class="button button--small" href="/register?track=teas7"' not in hesi
+
+    teas_pages = [
+        client.get("/teas-7").get_data(as_text=True),
+        client.get("/teas-7-practice-questions/math").get_data(as_text=True),
+    ]
+    for page in teas_pages:
+        assert '<a class="button button--small" href="/register?track=teas7">Get Started</a>' in page
+
+    for path in ("/", "/pricing", "/faq", "/guides"):
+        page = client.get(path).get_data(as_text=True)
+        assert '<a class="button button--small" href="/register">Get Started</a>' in page
+        assert 'class="button button--small" href="/register?track=teas7"' not in page
+
+    assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in client.get(
+        "/pricing?track=hesi_a2"
+    ).get_data(as_text=True)
+    assert '<a class="button button--small" href="/register?track=teas7">Get Started</a>' in client.get(
+        "/pricing?track=teas7"
+    ).get_data(as_text=True)
+    filtered_hesi = client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
+    assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in filtered_hesi
+
+
+def test_register_requires_track_choice_when_track_is_not_given(client):
+    page = client.get("/register").get_data(as_text=True)
+    assert 'name="track" value="teas7" required' in page
+    assert 'name="track" value="teas7" required checked' not in page
+    assert 'name="track" value="hesi_a2" checked' not in page
+    assert 'name="track" value="teas7" required checked' not in client.get(
+        "/register?track=invalid"
+    ).get_data(as_text=True)
+    assert 'name="track" value="hesi_a2" checked' in client.get(
+        "/register?track=hesi_a2"
+    ).get_data(as_text=True)
+    assert 'name="track" value="teas7" required checked' in client.get(
+        "/register?track=teas7"
+    ).get_data(as_text=True)
+
+    response = client.post(
+        "/register",
+        data={
+            "email": "track-choice@example.test",
+            "password": "test-password-123",
+            "password_confirm": "test-password-123",
+        },
+    )
+    assert response.status_code == 200
+    assert "Choose an exam track." in response.get_data(as_text=True)
+
+
 def test_free_practice_only_lists_published_free_exams(app, client):
     with app.app_context():
         db = get_db()

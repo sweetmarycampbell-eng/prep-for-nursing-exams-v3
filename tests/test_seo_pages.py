@@ -105,7 +105,10 @@ def test_free_practice_card_details_and_links(app, client):
     assert 'href="/register?track=teas7&amp;next=/student/exams/{}">Start sample</a>'.format(exam_id) in page
     assert 'href="/login?track=teas7&amp;next=/student/exams/{}">Log in</a>'.format(exam_id) in page
     assert "Read free Math sample questions" in page
-    assert "Free samples are being prepared." in client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
+    hesi = client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
+    assert "Free samples are being prepared." in hesi
+    assert "Start your HESI A2 practice at no cost." in hesi
+    assert "Read free TEAS 7 sample questions" not in hesi
 
 
 def test_fonts_and_three_js_do_not_block(client):
