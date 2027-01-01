@@ -28,6 +28,7 @@ from exam_display import (
     TRACK_LABELS,
     format_answer,
     group_questions_by_passage,
+    plain_text,
     render_distractor_notes,
 )
 from extensions import limiter
@@ -41,6 +42,12 @@ from public_free_tests import (
     subject_slug,
 )
 from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX, sample_slug_for_subject
+from subject_pages import (
+    HESI_SUBJECT_PATH_PREFIX,
+    SUBJECT_PAGE_REGISTRY,
+    SUBJECT_PAGES_BY_TRACK_AND_SLUG,
+    subject_page_faqs,
+)
 
 public = Blueprint("public", __name__)
 
@@ -176,10 +183,8 @@ def home():
 @public.get("/teas-7")
 def teas7():
     blueprint = [
-        ("Reading", 45, 55),
-        ("Mathematics", 38, 57),
-        ("Science", 50, 60),
-        ("English & Language Usage", 37, 37),
+        (subject, question_count, minutes)
+        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS["teas7"].items()
     ]
     meta = page_meta(
         "ATI TEAS 7 Practice Tests & Prep | PrepForNursingExams",
@@ -197,9 +202,8 @@ def teas7():
 @public.get("/hesi-a2")
 def hesi_a2():
     blueprint = [
-        ("Math", 50, 50), ("Reading", 47, 60), ("Vocabulary", 50, 50),
-        ("Grammar", 50, 50), ("Biology", 25, 25), ("Chemistry", 25, 25),
-        ("Anatomy & Physiology", 25, 25), ("Physics", 25, 25),
+        (subject, question_count, minutes)
+        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS["hesi_a2"].items()
     ]
     meta = page_meta(
         "HESI A2 Practice Tests & Prep | PrepForNursingExams",
@@ -988,21 +992,223 @@ def quiz_schema(page, path):
 
 @public.get(SAMPLE_PATH_PREFIX + "<slug>")
 def sample_questions(slug):
-    page = SAMPLE_PAGES.get(slug)
+    page = SUBJECT_PAGES_BY_TRACK_AND_SLUG.get(("teas7", slug))
     if page is None:
         abort(404)
-    path = SAMPLE_PATH_PREFIX + slug
-    meta = page_meta(page["title"], page["description"], path, quiz_schema(page, path))
-    free_exams = get_db().execute(
-        """SELECT id, subject FROM exams
-           WHERE track='teas7' AND is_free=1 AND is_published=1 AND exam_kind!='full_simulation'
-           ORDER BY exam_kind='free_sample' DESC, ladder_order, id"""
-    ).fetchall()
-    exam_id = next((row["id"] for row in free_exams if sample_slug_for_subject(row["subject"]) == slug), None)
-    links = exam_entry_links(exam_id, "teas7", signed_in_track())
+    return _render_subject_page(page)
+
+
+@public.get(HESI_SUBJECT_PATH_PREFIX + "<slug>")
+def hesi_subject_page(slug):
+    page = SUBJECT_PAGES_BY_TRACK_AND_SLUG.get(("hesi_a2", slug))
+    if page is None:
+        abort(404)
+    return _render_subject_page(page)
+
+
+def _trim_sample_groups(groups, limit):
+    remaining = limit
+    trimmed = []
+    for group in groups:
+        selected = group["questions"][:remaining]
+        if selected:
+            trimmed.append({**group, "questions": selected})
+            remaining -= len(selected)
+        if remaining <= 0:
+            break
+    return trimmed
+
+
+def _prepare_subject_samples(questions):
+    prepared = []
+    for number, item in enumerate(questions, start=1):
+        question = dict(item)
+        question["sample_number"] = number
+        expected = _expected_answer(question)
+        accepted, _ = (
+            _fill_blank_values(question)
+            if question["question_type"] == "fill_blank"
+            else (None, 1e-9)
+        )
+        question["correct_answer_html"] = format_answer(
+            question["question_type"], expected, question["options"],
+            is_correct_key=True, accepted=accepted, stem=question["stem_html"],
+        )
+        question["distractor_notes_html"] = render_distractor_notes(
+            question["distractor_notes_json"],
+            question["question_type"],
+            expected,
+        )
+        question["image_url"] = (
+            _public_image_url(question["id"], question["image_path"])
+            if question_images.question_image_visible(question) else None
+        )
+        question["passage_image_url"] = (
+            _public_image_url(
+                question["id"], question["passage_image_path"], passage=True
+            )
+            if question["passage_image_path"] else None
+        )
+        prepared.append(question)
+    return prepared
+
+
+def _subject_matches_page(page, subject):
+    legacy_slug = sample_slug_for_subject(subject)
+    if legacy_slug:
+        return legacy_slug == page["slug"]
+    return subject_slug(subject) == page["slug"]
+
+
+def subject_faq_schema(faqs):
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            }
+            for question, answer in faqs
+        ],
+    }
+
+
+def _render_subject_page(page):
+    db = get_db()
+    limit = current_app.config["PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT"]
+    sample_page = SAMPLE_PAGES.get(page["slug"]) if page["track"] == "teas7" else None
+    display_subject = sample_page["subject"] if sample_page else page["subject"]
+    if sample_page:
+        sample_groups = _trim_sample_groups(sample_page["groups"], limit)
+        sample_count = sum(len(group["questions"]) for group in sample_groups)
+        topic_values = [
+            question.get("topic")
+            for group in sample_groups
+            for question in group["questions"]
+        ]
+    else:
+        samples = load_public_questions(db, page["track"], [page["subject"]])[:limit]
+        samples = _prepare_subject_samples(samples)
+        sample_groups = group_questions_by_passage(samples)
+        sample_count = len(samples)
+        topic_values = [question.get("subtopic") for question in samples]
+
+    topics = []
+    for value in topic_values:
+        label = plain_text(value)
+        if label and label not in topics:
+            topics.append(label)
+
+    catalog = public_subject_catalog(db, page["track"]).get(page["track"], [])
+    no_account_test = next(
+        (item for item in catalog if _subject_matches_page(page, item["subject"])),
+        None,
+    )
+    if no_account_test:
+        cta_url = url_for(
+            "public.free_subject_test",
+            track_slug=page["track_slug"],
+            subject_slug=no_account_test["slug"],
+        )
+        cta_text = "Take the free {} test".format(display_subject)
+        cta_note = "No account required."
+        cta_login_url = None
+    else:
+        free_exams = db.execute(
+            """SELECT id,subject FROM exams
+               WHERE track=? AND is_free=1 AND is_published=1
+                 AND exam_kind!='full_simulation'
+               ORDER BY exam_kind='free_sample' DESC, ladder_order, id""",
+            (page["track"],),
+        ).fetchall()
+        free_exam = next(
+            (
+                exam for exam in free_exams
+                if _subject_matches_page(page, exam["subject"])
+            ),
+            None,
+        )
+        links = exam_entry_links(
+            free_exam["id"] if free_exam else None,
+            page["track"],
+            signed_in_track(),
+        )
+        cta_url = links["start"]
+        cta_login_url = (
+            links["login"] if free_exam and not session.get("user_id") else None
+        )
+        if free_exam:
+            cta_text = "Start the free account-based {} test".format(display_subject)
+        elif sample_page:
+            cta_text = "Take the full free {}-question {} practice test".format(
+                page["question_count"], display_subject
+            )
+        else:
+            cta_text = "Create a free {} study account".format(page["track_label"])
+        cta_note = (
+            "A free account is required for this test."
+            if free_exam
+            else "A free account can save your study progress."
+        )
+
+    faqs = subject_page_faqs(page, sample_count)
+    crumbs = [
+        ("Home", "/"),
+        (page["track_label"], page["track_path"]),
+        (page["subject"], page["path"]),
+    ]
+    schemas = [subject_faq_schema(faqs), breadcrumb_schema(crumbs)]
+    if sample_page:
+        meta = page_meta(
+            page["title"],
+            page["description"],
+            page["path"],
+            quiz_schema({**sample_page, "groups": sample_groups}, page["path"]),
+        )
+        meta["additional_jsonld"] = schemas
+        displayed_page = {
+            **sample_page,
+            "full_test_count": page["question_count"],
+            "minutes": page["minutes"],
+            "groups": sample_groups,
+        }
+    else:
+        meta = page_meta(
+            page["title"], page["description"], page["path"], schemas[0]
+        )
+        meta["additional_jsonld"] = [schemas[1]]
+        displayed_page = None
+
+    more_subject_pages = [
+        other for other in SUBJECT_PAGE_REGISTRY[page["track"]]
+        if other["slug"] != page["slug"]
+    ]
+    related_guides = [
+        (slug, GUIDES[slug])
+        for slug in page["guide_slugs"]
+        if slug in GUIDES
+    ]
     return render_template(
-        "public/sample_questions.html", slug=slug, page=page,
-        sample_pages=SAMPLE_PAGES, links=links, page_track="teas7", **meta,
+        "public/sample_questions.html",
+        page=displayed_page,
+        subject_page=page,
+        sample_groups=sample_groups,
+        sample_count=sample_count,
+        cta_login_url=cta_login_url,
+        topics=topics,
+        faqs=faqs,
+        crumbs=crumbs,
+        cta_url=cta_url,
+        cta_text=cta_text,
+        cta_note=cta_note,
+        more_subject_pages=more_subject_pages,
+        related_guides=related_guides,
+        free_practice_url=url_for("public.free_practice", track=page["track"]),
+        pricing_url=url_for("public.pricing", track=page["track"]),
+        page_track=page["track"],
+        **meta,
     )
 
 
@@ -1218,8 +1424,22 @@ def sitemap():
     for catalog in public_test_catalog().values():
         paths.extend((catalog["mixed_url"], catalog["diagnostic_url"]))
         paths.extend(subject["url"] for subject in catalog["subjects"])
+    all_subject_pages = [
+        page
+        for pages in SUBJECT_PAGE_REGISTRY.values()
+        for page in pages
+    ]
+    paths.extend(page["path"] for page in all_subject_pages)
+    paths = list(dict.fromkeys(paths))
+    lastmods = {
+        page["path"]: page["updated_iso"]
+        for page in all_subject_pages
+        if page["updated_iso"]
+    }
     base = SITE_CONFIG["canonical_base_url"].rstrip("/")
-    body = render_template("public/sitemap.xml", paths=paths, base=base, updated=SITE_CONFIG["last_updated"])
+    body = render_template(
+        "public/sitemap.xml", paths=paths, base=base, lastmods=lastmods
+    )
     response = make_response(body)
     response.headers["Content-Type"] = "application/xml; charset=utf-8"
     return response

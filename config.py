@@ -57,6 +57,15 @@ TRACK_SUBJECT_PRESETS = {
     },
 }
 
+try:
+    PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT = int(
+        os.environ.get("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT", "10")
+    )
+except ValueError as exc:
+    raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT must be a whole number") from exc
+if PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT < 1:
+    raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT must be at least 1")
+
 PLAN_CATALOG = {
     "days_30": {"name": "30 Days Access", "amount_minor": 5900, "access_days": 30},
     "days_60": {"name": "60 Days Access", "amount_minor": 8900, "access_days": 60, "badge": "Most Popular"},

@@ -32,7 +32,13 @@ def test_sample_page_renders_questions_and_quiz_schema(client, slug):
     assert len(sample["title"]) <= 60 and len(sample["description"]) <= 155
     assert page.count("<h1") == 1
     assert 'href="/register?track=teas7"' in page
-    assert "Take the full free {}-question {} practice test".format(sample["full_test_count"], sample["subject"]) in page
+    assert (
+        "Take the full free {}-question {} practice test".format(
+            sample["full_test_count"], sample["subject"]
+        ) in page
+        or "Start the free account-based {} test".format(sample["subject"]) in page
+        or "Take the free {} test".format(sample["subject"]) in page
+    )
 
     count = sum(len(group["questions"]) for group in sample["groups"])
     assert 8 <= count <= 10

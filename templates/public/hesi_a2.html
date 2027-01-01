@@ -16,6 +16,18 @@
   {% for subject, questions, minutes in blueprint %}<tr><th scope="row">{{ subject }}</th><td>{{ questions }}</td><td>{{ minutes }} minutes</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+<section class="section container sample-links-section" aria-labelledby="hesi-subject-pages-title">
+ <div class="section-heading"><p class="eyebrow">Practice by subject</p><h2 id="hesi-subject-pages-title">HESI A2 subject guides.</h2><p>Browse the planning reference, available free questions, and links for each subject.</p></div>
+ <ul class="sample-links">
+   {% for subject_page in subject_page_registry.hesi_a2 %}
+   <li class="card sample-link-card">
+     <span class="track-kicker">HESI A2</span>
+     <h3><a href="{{ subject_page.path }}">{{ subject_page.subject }} practice</a></h3>
+     <p>{{ subject_page.question_count }} questions · {{ subject_page.minutes }} minutes</p>
+   </li>
+   {% endfor %}
+ </ul>
+</section>
 <section class="section container sample-links-section" aria-labelledby="public-test-links-title">
   <div class="section-heading"><p class="eyebrow">No account needed</p><h2 id="public-test-links-title">Try free HESI A2 practice.</h2><p>Choose a subject test or select subjects for mixed practice, then review your score and explanations.</p></div>
   {% include "public/_public_test_links.html" %}

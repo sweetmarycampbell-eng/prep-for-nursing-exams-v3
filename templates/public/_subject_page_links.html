@@ -1,0 +1,21 @@
+<section class="section container subject-page-directory" aria-labelledby="subject-page-directory-title">
+  <div class="section-heading">
+    <p class="eyebrow">Practice by subject</p>
+    <h2 id="subject-page-directory-title">Explore subject guides</h2>
+    <p>Browse each subject's planning reference and available free sample questions.</p>
+  </div>
+  {% for track, pages in subject_page_registry.items() if not track_filter or track == track_filter %}
+  <section class="subject-page-directory-track" aria-labelledby="subject-pages-{{ track }}">
+    <h3 id="subject-pages-{{ track }}">{{ "ATI TEAS 7" if track == "teas7" else "HESI A2" }}</h3>
+    <ul class="sample-links">
+      {% for subject_page in pages %}
+      <li class="card sample-link-card">
+        <span class="track-kicker">{{ subject_page.track_label }}</span>
+        <h4><a href="{{ subject_page.path }}">{{ subject_page.subject }} practice</a></h4>
+        <p>{{ subject_page.question_count }} questions · {{ subject_page.minutes }} minutes</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</section>
