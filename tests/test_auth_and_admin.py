@@ -486,6 +486,75 @@ def test_csv_import_dry_run_legacy_validation_dedup_and_auto_attach(app):
         assert row["qa_status"] == "draft"
 
 
+def test_csv_row_order_is_preserved_by_import_and_auto_attach(app):
+    client = app.test_client()
+    _admin_client(app, client)
+    stems = ["Zulu source row", "Alpha source row", "Middle source row"]
+    rows = [_import_row(stem=stem) for stem in stems]
+    with app.app_context():
+        db = get_db()
+        now = utcnow()
+        target_exam = db.execute(
+            """INSERT INTO exams(track,subject,title,slug,exam_kind,created_at,updated_at)
+               VALUES ('teas7','Reading','Direct import','direct-import','practice_ladder',?,?)""",
+            (now, now),
+        ).lastrowid
+        auto_exam = db.execute(
+            """INSERT INTO exams(track,subject,title,slug,exam_kind,created_at,updated_at)
+               VALUES ('teas7','Reading','Auto attach','auto-attach','practice_ladder',?,?)""",
+            (now, now),
+        ).lastrowid
+        db.commit()
+
+    direct_preview = client.post(
+        "/admin/questions/import",
+        data={
+            "action": "preview", "skip_duplicates": "0",
+            "target_exam_id": str(target_exam),
+            "csv_file": (io.BytesIO(_csv_content(IMPORT_COLUMNS, rows)), "direct.csv"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert direct_preview.status_code == 200
+    assert client.post("/admin/questions/import", data={"action": "confirm"}).status_code == 302
+    with app.app_context():
+        direct_order = [
+            row["stem_html"] for row in get_db().execute(
+                """SELECT q.stem_html FROM exam_questions eq
+                   JOIN questions q ON q.id=eq.question_id
+                   WHERE eq.exam_id=? ORDER BY eq.question_order""",
+                (target_exam,),
+            ).fetchall()
+        ]
+    assert direct_order == stems
+
+    auto_stems = ["Zulu auto row", "Alpha auto row", "Middle auto row"]
+    auto_rows = [_import_row(stem=stem) for stem in auto_stems]
+    auto_preview = client.post(
+        "/admin/questions/import",
+        data={
+            "action": "preview", "skip_duplicates": "0",
+            "csv_file": (io.BytesIO(_csv_content(IMPORT_COLUMNS, auto_rows)), "auto.csv"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert auto_preview.status_code == 200
+    assert client.post("/admin/questions/import", data={"action": "confirm"}).status_code == 302
+    assert client.post(
+        f"/admin/exams/{auto_exam}", data={"action": "assign_unassigned"}
+    ).status_code == 302
+    with app.app_context():
+        auto_order = [
+            row["stem_html"] for row in get_db().execute(
+                """SELECT q.stem_html FROM exam_questions eq
+                   JOIN questions q ON q.id=eq.question_id
+                   WHERE eq.exam_id=? ORDER BY eq.question_order""",
+                (auto_exam,),
+            ).fetchall()
+        ]
+    assert auto_order == auto_stems
+
+
 def test_import_publish_immediately_skips_duplicates_and_validates_normalization(app):
     client = app.test_client()
     _admin_client(app, client)

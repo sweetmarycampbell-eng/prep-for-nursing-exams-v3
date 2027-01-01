@@ -642,7 +642,7 @@ def _assign_unassigned(db, exam):
         "SELECT * FROM exam_sections WHERE exam_id=? ORDER BY section_order", (exam["id"],)
     ).fetchall()
     questions = db.execute(
-        "SELECT id,subject FROM questions WHERE track=? ORDER BY id",
+        "SELECT id,subject FROM questions WHERE track=? ORDER BY id ASC",
         (exam["track"],),
     ).fetchall()
     next_order = {}
@@ -2108,7 +2108,7 @@ def _insert_import_rows(db, rows, publish_immediately, target_exam):
                 "SELECT COALESCE(MAX(question_order),0)+1 FROM exam_questions WHERE exam_id=? AND section_id IS NULL",
                 (target_exam["id"],),
             ).fetchone()[0]
-    for item in rows:
+    for item in sorted(rows, key=lambda row: int(row.get("__row_number", 0) or 0)):
         if item.get("skip"):
             continue
         if item.get("errors"):
