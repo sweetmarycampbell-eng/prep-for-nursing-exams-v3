@@ -68,6 +68,22 @@ PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "")
 PAYSTACK_BASE_URL = os.environ.get("PAYSTACK_BASE_URL", "https://api.paystack.co").rstrip("/")
 DISPLAY_TIME_ZONE = os.environ.get("DISPLAY_TIME_ZONE", "Africa/Nairobi")
 try:
+    PUBLIC_DIAGNOSTIC_QUESTION_COUNT = int(os.environ.get("PUBLIC_DIAGNOSTIC_QUESTION_COUNT", "20"))
+    PUBLIC_DIAGNOSTIC_DURATION_MINUTES = int(os.environ.get("PUBLIC_DIAGNOSTIC_DURATION_MINUTES", "25"))
+except ValueError as exc:
+    raise RuntimeError("Public diagnostic settings must be whole numbers") from exc
+if PUBLIC_DIAGNOSTIC_QUESTION_COUNT < 1:
+    raise RuntimeError("PUBLIC_DIAGNOSTIC_QUESTION_COUNT must be at least 1")
+if PUBLIC_DIAGNOSTIC_DURATION_MINUTES < 0:
+    raise RuntimeError("PUBLIC_DIAGNOSTIC_DURATION_MINUTES cannot be negative")
+PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED = os.environ.get(
+    "PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes", "on"}
+PUBLIC_FREE_TEST_TIMED_BY_DEFAULT = os.environ.get(
+    "PUBLIC_FREE_TEST_TIMED_BY_DEFAULT", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS = 48
+try:
     REFERRAL_BONUS_DAYS = int(os.environ.get("REFERRAL_BONUS_DAYS", "7"))
 except ValueError as exc:
     raise RuntimeError("REFERRAL_BONUS_DAYS must be a whole number") from exc

@@ -16,6 +16,10 @@
   {% for subject, questions, minutes in blueprint %}<tr><th scope="row">{{ subject }}</th><td>{{ questions }}</td><td>{{ minutes }} minutes</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+<section class="section container sample-links-section" aria-labelledby="public-test-links-title">
+  <div class="section-heading"><p class="eyebrow">No account needed</p><h2 id="public-test-links-title">Try free HESI A2 practice.</h2><p>Choose a subject test or select subjects for mixed practice, then review your score and explanations.</p></div>
+  {% include "public/_public_test_links.html" %}
+</section>
 <section class="section section--soft"><div class="container split-section">
   <div><p class="eyebrow">Customizable preparation</p><h2>Study what your program asks for.</h2><p>HESI A2 subject requirements can vary by school. Select the required subjects for your plan and keep your practice organized around those priorities.</p></div>
   <div class="card feature-panel"><h3>Practice on your terms</h3><ul class="check-list"><li>Customizable required subjects</li><li>Multiple practice tests per subject</li><li>All five question formats</li><li>Five-part rationales and review tools</li></ul></div>
