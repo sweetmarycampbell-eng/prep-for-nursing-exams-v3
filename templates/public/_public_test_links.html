@@ -1,0 +1,20 @@
+{% if public_test_catalog %}
+<div class="public-test-catalog">
+  {% for track_key, catalog in public_test_catalog.items() %}
+  <article class="card public-test-track">
+    <p class="eyebrow">{{ catalog.track_label }} · no account required</p>
+    <h3>{{ catalog.track_label }} free practice</h3>
+    <p>Complete the test, then review your score and explanations.</p>
+    <div class="hero-actions">
+      <a class="button {% if track_key == 'hesi_a2' %}button--hesi{% else %}button--teas{% endif %}" href="{{ catalog.mixed_url }}">Take a mixed test</a>
+      <a class="button button--outline" href="{{ catalog.diagnostic_url }}">Try the short diagnostic</a>
+    </div>
+    <ul class="public-test-subjects">
+      {% for subject in catalog.subjects %}
+      <li><a class="text-link" href="{{ subject.url }}">{{ subject.subject }} test ({{ subject.question_count }})</a></li>
+      {% endfor %}
+    </ul>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}

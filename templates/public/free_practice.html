@@ -2,10 +2,15 @@
 {% block content %}
 <section class="page-hero page-hero--compact container"><div class="page-hero-copy">
   <p class="eyebrow">Free practice, no pressure</p><h1>Free TEAS 7 and HESI A2 Practice Tests</h1>
-  <p class="hero-lede">{% if track_filter == 'hesi_a2' %}Start your HESI A2 practice at no cost. Create a free account to take a full timed practice test and review your progress.{% elif track_filter == 'teas7' %}Start your TEAS 7 practice at no cost. Read free sample questions with answers right away, or create a free account to take a full timed practice test.{% else %}Start your nursing entrance exam practice at no cost. Read free TEAS 7 sample questions with answers right away, or create a free account to take a full timed practice test.{% endif %}</p>
-  <div class="hero-actions"><a class="button button--teas" href="/register?track=teas7">Create a free TEAS 7 account</a><a class="button button--hesi" href="/register?track=hesi_a2">Create a free HESI A2 account</a></div>
-  <p class="hero-note">A free account is required to save scores and track weak subtopics. Already have an account? <a href="/login{% if track_filter %}?track={{ track_filter }}{% endif %}">Log in</a></p>
+  <p class="hero-lede">{% if track_filter == 'hesi_a2' %}Start your HESI A2 practice at no cost. Take a published free test or a short diagnostic without an account, then review your score and explanations.{% elif track_filter == 'teas7' %}Start your TEAS 7 practice at no cost. Take a published free subject test or a short diagnostic without an account, then review your score and explanations.{% else %}Take a published TEAS 7 or HESI A2 free subject test, mixed practice test, or short diagnostic without an account. Review your score and explanations when you submit.{% endif %}</p>
+  {% set preferred_catalog = public_test_catalog.get(track_filter) if track_filter else none %}
+  {% if not preferred_catalog %}{% set preferred_catalog = public_test_catalog.get('teas7') or public_test_catalog.get('hesi_a2') %}{% endif %}
+  {% if preferred_catalog %}
+  <div class="hero-actions"><a class="button {% if preferred_catalog.track_label == 'HESI A2' %}button--hesi{% else %}button--teas{% endif %}" href="{{ preferred_catalog.mixed_url }}">Take a free {{ preferred_catalog.track_label }} test</a><a class="button button--outline" href="{{ preferred_catalog.diagnostic_url }}">Try a short diagnostic</a></div>
+  {% endif %}
+  <p class="hero-note">No account is needed to take these tests. A free account can save your progress. Already have an account? <a href="/login{% if track_filter %}?track={{ track_filter }}{% endif %}">Log in</a></p>
 </div></section>
+{% include "public/_public_test_links.html" %}
 <section class="section container">
   <div class="filter-tabs" role="group" aria-label="Filter free practice by exam track">
     <a class="filter-tab {% if not track_filter %}is-selected{% endif %}" href="{{ url_for('public.free_practice') }}" {% if not track_filter %}aria-current="page"{% endif %}>All</a>

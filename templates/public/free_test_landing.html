@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block body_class %}public-free-test-page{% endblock %}
+{% block content %}
+<section class="page-hero page-hero--compact container">
+  <div class="page-hero-copy">
+    <p class="eyebrow">Free practice · no account required</p>
+    <h1>{{ test_title }}</h1>
+    {% if test_kind == 'diagnostic' %}
+    <p class="hero-lede">Answer a short set of questions drawn across the available {{ track_label }} subjects. Your results will show subject strengths and areas to revisit.</p>
+    {% elif test_kind == 'mixed' %}
+    <p class="hero-lede">{% if track == 'hesi_a2' %}Choose the HESI A2 subjects you want to practice.{% else %}Practice across the available TEAS 7 subjects.{% endif %} Submit your answers to see your score and explanations.</p>
+    {% else %}
+    <p class="hero-lede">Practice {{ subject.subject }} questions from published free {{ track_label }} exams. Submit your answers to see your score and explanations.</p>
+    {% endif %}
+    <p class="hero-note">{{ question_count }} supported question{{ '' if question_count == 1 else 's' }} available. Your answers are not saved to a student account.</p>
+    {% if hotspot_excluded %}<p class="fine-print">Hotspot image questions are not included in public tests.</p>{% endif %}
+  </div>
+</section>
+<section class="section container">
+  <div class="card public-test-start-card">
+    <div class="section-heading">
+      <p class="eyebrow">{{ track_label }} · free test</p>
+      <h2>Start when you’re ready</h2>
+      {% if duration_minutes %}
+      <p>Use the source exams’ combined time limit ({{ duration_minutes }} minutes), or turn the timer off.</p>
+      {% else %}
+      <p>This test has no configured time limit. You can take it at your own pace.</p>
+      {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('public.start_free_test') }}" class="public-test-start-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="track_slug" value="{{ track_slug }}">
+      <input type="hidden" name="test_kind" value="{{ test_kind }}">
+      {% if subject %}<input type="hidden" name="subject_slug" value="{{ subject.slug }}">{% endif %}
+      {% if test_kind == 'mixed' and track == 'hesi_a2' %}
+      <fieldset class="public-test-subject-picker">
+        <legend>Choose one or more subjects</legend>
+        <div class="public-test-subject-grid">
+          {% for item in subjects %}
+          <label class="public-test-subject-choice">
+            <input type="checkbox" name="subjects" value="{{ item.subject }}" checked>
+            <span>{{ item.subject }} <small>{{ item.question_count }} questions</small></span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="fine-print">At least one subject must be selected.</p>
+      </fieldset>
+      {% endif %}
+      {% if duration_minutes %}
+      <label class="public-test-timer-choice">
+        <input type="checkbox" name="timed" value="1" {% if timed_by_default %}checked{% endif %}>
+        <span>Use the {{ duration_minutes }}-minute timer</span>
+      </label>
+      {% endif %}
+      <button class="button {% if track == 'hesi_a2' %}button--hesi{% else %}button--teas{% endif %}" type="submit">
+        Start free {{ 'diagnostic' if test_kind == 'diagnostic' else 'test' }}
+      </button>
+    </form>
+  </div>
+  <p class="public-test-back-link"><a class="text-link" href="{{ url_for('public.free_practice', track=track) }}">Back to free {{ track_label }} practice</a></p>
+</section>
+{% endblock %}

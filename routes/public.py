@@ -1,13 +1,45 @@
+import hashlib
+import json
+import os
 import re
+import secrets
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin
 
-from flask import Blueprint, abort, current_app, make_response, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
+import config
+import question_images
 from config import PLAN_CATALOG, SITE_CONFIG
 from db import get_db, utcnow
 from exam_redirects import exam_entry_links, signed_in_track
+from exam_display import (
+    TRACK_LABELS,
+    format_answer,
+    group_questions_by_passage,
+    render_distractor_notes,
+)
 from extensions import limiter
+from grading import grade_question
 from guides import GUIDES, GUIDES_PATH
+from public_free_tests import (
+    PUBLIC_TRACKS,
+    diagnostic_question_set,
+    load_public_questions,
+    public_subject_catalog,
+    subject_slug,
+)
 from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX, sample_slug_for_subject
 
 public = Blueprint("public", __name__)
@@ -87,6 +119,33 @@ def page_meta(title, description, path, jsonld=None):
     }
 
 
+def public_test_catalog(track=None):
+    grouped = public_subject_catalog(get_db(), track)
+    catalogs = {}
+    for track_key, subjects in grouped.items():
+        track_slug = next(
+            slug for slug, value in PUBLIC_TRACKS.items() if value == track_key
+        )
+        catalogs[track_key] = {
+            "track_slug": track_slug,
+            "track_label": TRACK_LABELS[track_key],
+            "mixed_url": url_for("public.mixed_free_test", track_slug=track_slug),
+            "diagnostic_url": url_for("public.free_diagnostic", track_slug=track_slug),
+            "subjects": [
+                {
+                    **subject,
+                    "url": url_for(
+                        "public.free_subject_test",
+                        track_slug=track_slug,
+                        subject_slug=subject["slug"],
+                    ),
+                }
+                for subject in subjects
+            ],
+        }
+    return catalogs
+
+
 @public.get("/")
 def home():
     jsonld = [
@@ -130,7 +189,8 @@ def teas7():
     )
     return render_template(
         "public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES,
-        guides=GUIDES, page_track="teas7", **meta,
+        guides=GUIDES, public_test_catalog=public_test_catalog("teas7"),
+        page_track="teas7", **meta,
     )
 
 
@@ -147,7 +207,11 @@ def hesi_a2():
         "/hesi-a2",
         {"@context": "https://schema.org", "@type": "Course", "name": "HESI A2 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
-    return render_template("public/hesi_a2.html", blueprint=blueprint, page_track="hesi_a2", **meta)
+    return render_template(
+        "public/hesi_a2.html", blueprint=blueprint,
+        public_test_catalog=public_test_catalog("hesi_a2"),
+        page_track="hesi_a2", **meta,
+    )
 
 
 @public.get("/free-practice")
@@ -158,7 +222,9 @@ def free_practice():
     db = get_db()
     exams = db.execute(
         """SELECT id, track, subject, title, slug, description, duration_minutes,
-                  (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id=exams.id) AS question_count
+                  (SELECT COUNT(*) FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
+                   WHERE eq.exam_id=exams.id AND q.qa_status='published'
+                     AND q.question_type!='hotspot') AS question_count
            FROM exams
            WHERE is_free=1 AND is_published=1
              AND (?='' OR track=?)
@@ -174,13 +240,713 @@ def free_practice():
         grouped.setdefault(row["track"], {}).setdefault(row["subject"] or "Practice", []).append(exam)
     meta = page_meta(
         "Free TEAS 7 Practice Tests & Questions | PrepForNursingExams",
-        "Start your nursing entrance exam practice free. Try TEAS 7 sample questions with answers or take a full free TEAS 7 practice test with an account.",
+        "Take free TEAS 7 and HESI A2 subject tests and short diagnostics without an account. Review your score and explanations after submitting.",
         "/free-practice",
     )
     return render_template(
         "public/free_practice.html", track_filter=track, page_track=track,
-        grouped_exams=grouped, sample_pages=SAMPLE_PAGES, **meta,
+        grouped_exams=grouped, sample_pages=SAMPLE_PAGES,
+        public_test_catalog=public_test_catalog(track or None), **meta,
     )
+
+
+def _test_title(track, test_kind, subject=None):
+    track_label = TRACK_LABELS[track]
+    if test_kind == "subject":
+        return "Free {} {} Practice Test".format(track_label, subject)
+    if test_kind == "diagnostic":
+        return "Free {} Diagnostic".format(track_label)
+    return "Free {} Practice Test".format(track_label)
+
+
+def _test_duration(questions, test_kind):
+    if test_kind == "diagnostic":
+        return max(0, int(current_app.config["PUBLIC_DIAGNOSTIC_DURATION_MINUTES"]))
+    exam_durations = {
+        question["exam_id"]: question["duration_minutes"]
+        for question in questions
+    }
+    if exam_durations and all(
+        value is not None and value > 0 for value in exam_durations.values()
+    ):
+        return sum(exam_durations.values())
+    return 0
+
+
+def _render_test_landing(track_slug, test_kind, requested_subject_slug=None):
+    track = PUBLIC_TRACKS.get(track_slug)
+    if not track:
+        abort(404)
+    track_catalog = public_test_catalog(track).get(track)
+    if not track_catalog:
+        abort(404)
+    subjects = track_catalog["subjects"]
+    selected_subject = None
+    if test_kind == "subject":
+        selected_subject = next(
+            (item for item in subjects if item["slug"] == requested_subject_slug), None
+        )
+        if not selected_subject:
+            abort(404)
+        subjects = [selected_subject]
+
+    title = _test_title(
+        track, test_kind, selected_subject["subject"] if selected_subject else None
+    )
+    description = (
+        "Take a free {} practice test without an account. Submit your answers to see "
+        "your score and question explanations.".format(
+            "{} {}".format(TRACK_LABELS[track], selected_subject["subject"])
+            if selected_subject else TRACK_LABELS[track]
+        )
+    )
+    if test_kind == "diagnostic":
+        title = "Free {} Diagnostic".format(TRACK_LABELS[track])
+        description = (
+            "Try a short free {} diagnostic without an account. Review your strengths "
+            "and weak areas by subject after submitting.".format(TRACK_LABELS[track])
+        )
+    path = request.path
+    meta = page_meta(title, description, path)
+    selected_subjects = [item["subject"] for item in subjects]
+    available_questions = load_public_questions(get_db(), track, selected_subjects)
+    if test_kind == "diagnostic":
+        available_questions = diagnostic_question_set(
+            available_questions,
+            selected_subjects,
+            max(1, int(current_app.config["PUBLIC_DIAGNOSTIC_QUESTION_COUNT"])),
+        )
+    question_count = len(available_questions)
+    duration_minutes = _test_duration(available_questions, test_kind)
+    return render_template(
+        "public/free_test_landing.html",
+        track=track,
+        track_slug=track_slug,
+        track_label=TRACK_LABELS[track],
+        test_kind=test_kind,
+        test_title=title,
+        subject=selected_subject,
+        subjects=subjects,
+        question_count=question_count,
+        duration_minutes=duration_minutes,
+        timed_by_default=current_app.config["PUBLIC_FREE_TEST_TIMED_BY_DEFAULT"],
+        hotspot_excluded=True,
+        **meta,
+    )
+
+
+@public.get("/free-practice/<track_slug>")
+def mixed_free_test(track_slug):
+    return _render_test_landing(track_slug, "mixed")
+
+
+@public.get("/free-practice/<track_slug>/<subject_slug>")
+def free_subject_test(track_slug, subject_slug):
+    return _render_test_landing(track_slug, "subject", subject_slug)
+
+
+@public.get("/free-practice/diagnostic/<track_slug>")
+def free_diagnostic(track_slug):
+    return _render_test_landing(track_slug, "diagnostic")
+
+
+def _answer_from_form(question):
+    question_id = question["id"]
+    field_name = "answer_{}".format(question_id)
+    question_type = question["question_type"]
+    option_keys = {str(option["option_key"]) for option in question["options"]}
+    if question_type == "ordered":
+        values = [
+            request.form.get("{}_{}".format(field_name, position), "").strip()
+            for position in range(len(option_keys))
+        ]
+        selected = [value for value in values if value]
+        if not selected:
+            return None
+        if len(selected) != len(option_keys):
+            return None
+        if any(value not in option_keys for value in selected) or len(set(selected)) != len(option_keys):
+            abort(400)
+        return selected
+
+    values = request.form.getlist(field_name)
+    if question_type == "sata":
+        selected = [value for value in values if value]
+        if any(value not in option_keys for value in selected) or len(selected) != len(set(selected)):
+            abort(400)
+        return sorted(selected) if selected else None
+    if question_type == "fill_blank":
+        value = values[-1] if values else ""
+        if len(value) > 500:
+            abort(400)
+        return value if value.strip() else None
+    if question_type == "mcq":
+        value = values[-1] if values else ""
+        if not value:
+            return None
+        if value not in option_keys:
+            abort(400)
+        return value
+    abort(400)
+
+
+def _decoded(value, fallback=None):
+    if value in (None, ""):
+        return fallback
+    try:
+        return json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+
+
+def _expected_answer(question):
+    expected = _decoded(question["correct_answer_json"])
+    if question["question_type"] == "mcq" and isinstance(expected, list):
+        return expected[0] if expected else None
+    return expected
+
+
+def _fill_blank_values(question):
+    stored = _decoded(question["accepted_text_answers_json"], [])
+    tolerance = 1e-9
+    if isinstance(stored, dict):
+        values = stored.get("answers", [])
+        if not isinstance(values, list):
+            values = [values] if values not in (None, "") else []
+        numeric_value = stored.get("numeric_value")
+        if numeric_value not in (None, ""):
+            values.append(str(numeric_value))
+        numeric_tolerance = stored.get("numeric_tolerance")
+        if numeric_tolerance not in (None, ""):
+            try:
+                tolerance = float(numeric_tolerance)
+            except (TypeError, ValueError):
+                current_app.logger.error("Invalid numeric tolerance on a public fill-in-the-blank item.")
+        return values, tolerance
+    return (
+        stored if isinstance(stored, list) else [stored] if stored not in (None, "") else [],
+        tolerance,
+    )
+
+
+def _attempt_token_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _load_public_attempt(token):
+    tokens = session.get("public_free_test_tokens", [])
+    if not token or not isinstance(tokens, list) or token not in tokens:
+        abort(404)
+    attempt = get_db().execute(
+        "SELECT * FROM public_free_test_attempts WHERE token_hash=?",
+        (_attempt_token_hash(token),),
+    ).fetchone()
+    if not attempt:
+        abort(404)
+    ttl_hours = max(1, int(current_app.config["PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS"]))
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=ttl_hours)).isoformat()
+    if attempt["created_at"] < cutoff:
+        abort(404)
+    return attempt
+
+
+def _attempt_questions(attempt):
+    question_ids = _decoded(attempt["question_ids_json"], [])
+    subjects = _decoded(attempt["subjects_json"], [])
+    all_questions = load_public_questions(
+        get_db(), attempt["track"], subjects if subjects else None
+    )
+    by_id = {question["id"]: question for question in all_questions}
+    return [by_id[question_id] for question_id in question_ids if question_id in by_id]
+
+
+def _test_title_for_attempt(attempt):
+    subject = attempt["subject"]
+    return _test_title(attempt["track"], attempt["test_kind"], subject)
+
+
+def _public_image_url(question_id, filename, passage=False):
+    endpoint = "public.free_test_passage_image" if passage else "public.free_test_question_image"
+    return url_for(endpoint, question_id=question_id, filename=os.path.basename(filename))
+
+
+def _player_questions(questions):
+    result = []
+    for item in questions:
+        question = {
+            key: item.get(key) for key in (
+                "id", "subject", "subtopic", "question_type", "stem_html",
+                "passage_id", "passage_title", "passage_body", "passage_image_path",
+                "passage_image_alt", "passage_image_caption",
+                "image_path", "image_alt", "image_caption",
+            )
+        }
+        question["options"] = [
+            {
+                "option_key": option["option_key"],
+                "text_html": option["text_html"],
+            }
+            for option in item["options"]
+        ]
+        question["image_url"] = (
+            _public_image_url(question["id"], question["image_path"])
+            if question_images.question_image_visible(question) else None
+        )
+        question["passage_image_url"] = (
+            _public_image_url(question["id"], question["passage_image_path"], passage=True)
+            if question["passage_image_path"] else None
+        )
+        result.append(question)
+    return result
+
+
+def _render_public_player(attempt, token, error=None):
+    questions = _attempt_questions(attempt)
+    if not questions:
+        abort(404)
+    player_questions = _player_questions(questions)
+    saved_answers = _decoded(attempt["answers_json"], {})
+    for question in player_questions:
+        question["saved_answer"] = saved_answers.get(str(question["id"]))
+    groups = group_questions_by_passage(player_questions)
+    duration_minutes = attempt["duration_minutes"]
+    meta = page_meta(
+        "{} Free Test — Questions".format(TRACK_LABELS[attempt["track"]]),
+        "Answer {} free practice questions, then submit for your score and explanations.".format(
+            len(player_questions)
+        ),
+        "/free-practice/test",
+    )
+    return render_template(
+        "public/free_test_player.html",
+        attempt=attempt,
+        token=token,
+        questions=player_questions,
+        groups=groups,
+        test_title=_test_title_for_attempt(attempt),
+        duration_minutes=duration_minutes,
+        error=error,
+        **meta,
+    )
+
+
+def _validate_public_answer(question, raw, allow_partial_order=False):
+    question_type = question["question_type"]
+    option_keys = {str(option["option_key"]) for option in question["options"]}
+    if raw in (None, "", []):
+        return None
+    if question_type == "mcq":
+        if not isinstance(raw, str) or raw not in option_keys:
+            abort(400)
+        return raw
+    if question_type == "sata":
+        if (
+            not isinstance(raw, list)
+            or any(not isinstance(key, str) for key in raw)
+            or len(raw) != len(set(raw))
+            or any(key not in option_keys for key in raw)
+        ):
+            abort(400)
+        return sorted(raw) if raw else None
+    if question_type == "fill_blank":
+        if not isinstance(raw, str) or len(raw) > 500:
+            abort(400)
+        return raw if raw.strip() else None
+    if question_type == "ordered":
+        if not isinstance(raw, list) or any(not isinstance(key, str) for key in raw):
+            abort(400)
+        selected = [key for key in raw if key]
+        if any(key not in option_keys for key in selected) or len(selected) != len(set(selected)):
+            abort(400)
+        if not selected:
+            return None
+        if len(selected) != len(option_keys) and not allow_partial_order:
+            return None
+        return raw if allow_partial_order else selected
+    abort(400)
+
+
+@public.post("/free-practice/save-answer")
+@limiter.limit("120 per minute", methods=["POST"])
+def save_free_test_answer():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        abort(400)
+    token = payload.get("attempt_token")
+    attempt = _load_public_attempt(token)
+    if attempt["status"] != "in_progress":
+        abort(409)
+    if attempt["deadline_at"] and datetime.fromisoformat(attempt["deadline_at"]) <= datetime.now(timezone.utc):
+        return jsonify(expired=True), 410
+    try:
+        question_id = int(payload.get("question_id"))
+    except (TypeError, ValueError):
+        abort(400)
+    question = next(
+        (item for item in _attempt_questions(attempt) if item["id"] == question_id),
+        None,
+    )
+    if not question:
+        abort(404)
+    answer = _validate_public_answer(question, payload.get("answer"), allow_partial_order=True)
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    latest = db.execute(
+        "SELECT status,answers_json FROM public_free_test_attempts WHERE token_hash=?",
+        (_attempt_token_hash(token),),
+    ).fetchone()
+    if not latest or latest["status"] != "in_progress":
+        db.rollback()
+        abort(409)
+    answers = _decoded(latest["answers_json"], {})
+    if answer is None:
+        answers.pop(str(question_id), None)
+    else:
+        answers[str(question_id)] = answer
+    db.execute(
+        """UPDATE public_free_test_attempts SET answers_json=?
+           WHERE token_hash=? AND status='in_progress'""",
+        (json.dumps(answers, ensure_ascii=False), _attempt_token_hash(token)),
+    )
+    db.commit()
+    return jsonify(saved=True)
+
+
+@public.post("/free-practice/start")
+@limiter.limit("20 per hour", methods=["POST"])
+def start_free_test():
+    track_slug = request.form.get("track_slug", "")
+    track = PUBLIC_TRACKS.get(track_slug)
+    test_kind = request.form.get("test_kind", "")
+    if not track or test_kind not in {"subject", "mixed", "diagnostic"}:
+        abort(400)
+    catalog = public_subject_catalog(get_db(), track).get(track, [])
+    if not catalog:
+        abort(404)
+
+    subject = None
+    if test_kind == "subject":
+        selected_slug = request.form.get("subject_slug", "")
+        selected = next((item for item in catalog if item["slug"] == selected_slug), None)
+        if not selected:
+            abort(400)
+        subject = selected["subject"]
+        selected_subjects = [subject]
+    elif test_kind == "mixed":
+        available_subjects = [item["subject"] for item in catalog]
+        requested_subjects = request.form.getlist("subjects")
+        if track == "teas7":
+            selected_subjects = available_subjects
+        else:
+            selected_subjects = [
+                item["subject"] for item in catalog
+                if item["subject"] in requested_subjects
+            ]
+            if not selected_subjects:
+                abort(400)
+    else:
+        selected_subjects = [item["subject"] for item in catalog]
+
+    questions = load_public_questions(get_db(), track, selected_subjects)
+    if test_kind == "diagnostic":
+        count = max(1, int(current_app.config["PUBLIC_DIAGNOSTIC_QUESTION_COUNT"]))
+        questions = diagnostic_question_set(questions, selected_subjects, count)
+    if not questions:
+        abort(404)
+
+    exam_ids = list(dict.fromkeys(question["exam_id"] for question in questions))
+    duration = _test_duration(questions, test_kind)
+    timed = request.form.get("timed") == "1" and duration > 0
+    started = datetime.now(timezone.utc)
+    deadline = started + timedelta(minutes=duration) if timed else None
+    token = secrets.token_urlsafe(32)
+    now = started.isoformat()
+    ttl_hours = max(1, int(current_app.config["PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS"]))
+    cutoff = (started - timedelta(hours=ttl_hours)).isoformat()
+    db = get_db()
+    db.execute("DELETE FROM public_free_test_attempts WHERE created_at<?", (cutoff,))
+    db.execute(
+        """INSERT INTO public_free_test_attempts
+           (token_hash,track,test_kind,subject,subjects_json,question_ids_json,exam_ids_json,
+            duration_minutes,started_at,deadline_at,status,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,'in_progress',?)""",
+        (
+            _attempt_token_hash(token), track, test_kind, subject,
+            json.dumps(selected_subjects, ensure_ascii=False),
+            json.dumps([question["id"] for question in questions]),
+            json.dumps(exam_ids),
+            duration if timed else None, now, deadline.isoformat() if deadline else None, now,
+        ),
+    )
+    db.commit()
+    tokens = session.get("public_free_test_tokens", [])
+    tokens = [value for value in tokens if isinstance(value, str)]
+    tokens.append(token)
+    session["public_free_test_tokens"] = tokens[-5:]
+    session["public_free_test_active_token"] = token
+    return redirect(url_for("public.free_test_player"))
+
+
+@public.get("/free-practice/test")
+def free_test_player():
+    token = session.get("public_free_test_active_token")
+    attempt = _load_public_attempt(token)
+    if attempt["status"] == "submitted":
+        session["public_free_test_result_token"] = token
+        return redirect(url_for("public.free_test_results"))
+    return _render_public_player(attempt, token)
+
+
+@public.post("/free-practice/submit")
+@limiter.limit("5 per 10 minutes", methods=["POST"])
+def submit_free_test():
+    token = request.form.get("attempt_token", "")
+    attempt = _load_public_attempt(token)
+    if attempt["status"] == "submitted":
+        session["public_free_test_result_token"] = token
+        return redirect(url_for("public.free_test_results"))
+    questions = _attempt_questions(attempt)
+    if not questions:
+        abort(404)
+    deadline = datetime.fromisoformat(attempt["deadline_at"]) if attempt["deadline_at"] else None
+    submitted_answers = None
+    if not deadline or datetime.now(timezone.utc) < deadline:
+        submitted_answers = {}
+        for question in questions:
+            answer = _answer_from_form(question)
+            if answer is not None:
+                submitted_answers[str(question["id"])] = answer
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    latest = db.execute(
+        "SELECT status,answers_json FROM public_free_test_attempts WHERE token_hash=?",
+        (_attempt_token_hash(token),),
+    ).fetchone()
+    if not latest:
+        db.rollback()
+        abort(404)
+    if latest["status"] != "in_progress":
+        db.rollback()
+        session["public_free_test_result_token"] = token
+        return redirect(url_for("public.free_test_results"))
+    now_dt = datetime.now(timezone.utc)
+    timed_out = bool(deadline and now_dt >= deadline)
+    answers = (
+        _decoded(latest["answers_json"], {})
+        if timed_out or submitted_answers is None
+        else submitted_answers
+    )
+    now = now_dt.isoformat()
+    db.execute(
+        """UPDATE public_free_test_attempts
+           SET answers_json=?,status='submitted',submitted_at=?
+           WHERE token_hash=? AND status='in_progress'""",
+        (json.dumps(answers, ensure_ascii=False), now, _attempt_token_hash(token)),
+    )
+    db.commit()
+    session["public_free_test_result_token"] = token
+    return redirect(url_for("public.free_test_results"))
+
+
+def _build_public_result(attempt, questions):
+    answers = _decoded(attempt["answers_json"], {})
+    question_results = []
+    subject_scores = {}
+    subtopic_scores = {}
+    for question in questions:
+        selected = answers.get(str(question["id"]))
+        expected = _expected_answer(question)
+        accepted, tolerance = (
+            _fill_blank_values(question)
+            if question["question_type"] == "fill_blank"
+            else (None, 1e-9)
+        )
+        grade = grade_question(
+            question["question_type"], selected, expected,
+            accepted_answers=accepted, tolerance=tolerance,
+        )
+        options = []
+        expected_values = expected if isinstance(expected, list) else [expected]
+        correct_keys = {str(value) for value in expected_values if value is not None}
+        for option in question["options"]:
+            options.append({
+                **option,
+                "is_correct_choice": str(option["option_key"]) in correct_keys,
+                "is_selected_choice": (
+                    option["option_key"] in selected
+                    if isinstance(selected, list)
+                    else selected == option["option_key"]
+                ),
+            })
+        item = {
+            **question,
+            "options": options,
+            "selected_answer": selected,
+            "is_answered": selected is not None,
+            "is_correct": bool(grade["is_correct"]),
+            "correct_answer_html": format_answer(
+                question["question_type"], expected, options,
+                is_correct_key=True, accepted=accepted, stem=question["stem_html"],
+            ),
+            "selected_answer_html": format_answer(
+                question["question_type"], selected, options,
+            ),
+            "distractor_notes_html": render_distractor_notes(
+                question["distractor_notes_json"],
+                question["question_type"],
+                expected,
+            ),
+        }
+        question_results.append(item)
+        subject_score = subject_scores.setdefault(
+            question["subject"], {"subject": question["subject"], "total": 0, "correct": 0}
+        )
+        subject_score["total"] += 1
+        subject_score["correct"] += int(grade["is_correct"])
+        if question["subtopic"]:
+            subtopic_score = subtopic_scores.setdefault(
+                (question["subject"], question["subtopic"]),
+                {
+                    "subject": question["subject"],
+                    "subtopic": question["subtopic"],
+                    "total": 0,
+                    "correct": 0,
+                },
+            )
+            subtopic_score["total"] += 1
+            subtopic_score["correct"] += int(grade["is_correct"])
+
+    grouped = group_questions_by_passage(question_results)
+    correct_count = sum(item["is_correct"] for item in question_results)
+    total = len(question_results)
+    for subject_score in subject_scores.values():
+        subject_score["percent"] = round(
+            100 * subject_score["correct"] / subject_score["total"]
+        ) if subject_score["total"] else 0
+    for subtopic_score in subtopic_scores.values():
+        subtopic_score["percent"] = round(
+            100 * subtopic_score["correct"] / subtopic_score["total"]
+        ) if subtopic_score["total"] else 0
+    submitted_at = datetime.fromisoformat(attempt["submitted_at"])
+    deadline = datetime.fromisoformat(attempt["deadline_at"]) if attempt["deadline_at"] else None
+    return {
+        "groups": grouped,
+        "questions": question_results,
+        "correct_count": correct_count,
+        "total": total,
+        "percent": round(100 * correct_count / total) if total else 0,
+        "subject_scores": list(subject_scores.values()),
+        "subtopic_scores": list(subtopic_scores.values()),
+        "timed_out": bool(deadline and submitted_at > deadline),
+    }
+
+
+def _render_public_results(attempt, token, email_saved=False):
+    questions = _attempt_questions(attempt)
+    if not questions:
+        abort(404)
+    result = _build_public_result(attempt, questions)
+    catalog = public_test_catalog(attempt["track"]).get(attempt["track"], {})
+    subject_urls = {item["subject"]: item["url"] for item in catalog.get("subjects", [])}
+    lowest_subject = min(
+        result["subject_scores"],
+        key=lambda item: (item["percent"], item["subject"].casefold()),
+        default=None,
+    )
+    test_title = _test_title_for_attempt(attempt)
+    meta = page_meta(
+        "{} Free Test Results".format(TRACK_LABELS[attempt["track"]]),
+        "Review your free practice score, subject breakdown, correct answers, and explanations.",
+        "/free-practice/results",
+    )
+    return render_template(
+        "public/free_test_results.html",
+        attempt=attempt,
+        token=token,
+        test_title=test_title,
+        result=result,
+        subject_urls=subject_urls,
+        lowest_subject=lowest_subject,
+        email_capture_enabled=current_app.config["PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED"],
+        email_saved=email_saved,
+        **meta,
+    )
+
+
+@public.get("/free-practice/results")
+def free_test_results():
+    token = session.get("public_free_test_result_token")
+    attempt = _load_public_attempt(token)
+    if attempt["status"] != "submitted":
+        abort(404)
+    saved_hash = session.get("public_diagnostic_email_saved")
+    return _render_public_results(
+        attempt, token,
+        email_saved=saved_hash == _attempt_token_hash(token),
+    )
+
+
+@public.post("/free-practice/diagnostic/email")
+@limiter.limit("5 per hour", methods=["POST"])
+def save_diagnostic_email():
+    if not current_app.config["PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED"]:
+        abort(404)
+    token = request.form.get("attempt_token", "")
+    attempt = _load_public_attempt(token)
+    if attempt["test_kind"] != "diagnostic" or attempt["status"] != "submitted":
+        abort(404)
+    email = request.form.get("email", "").strip().lower()
+    consented = request.form.get("consent") == "1"
+    if (
+        not consented
+        or len(email) > 254
+        or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+    ):
+        abort(400)
+    now = utcnow()
+    get_db().execute(
+        """INSERT INTO public_diagnostic_leads (email,track,consented_at,created_at)
+           VALUES (?,?,?,?)""",
+        (email, attempt["track"], now, now),
+    )
+    get_db().commit()
+    session["public_diagnostic_email_saved"] = _attempt_token_hash(token)
+    return redirect(url_for("public.free_test_results"))
+
+
+def _serve_public_question_image(question_id, filename, passage=False):
+    if filename != os.path.basename(filename) or filename.startswith("."):
+        abort(404)
+    row = get_db().execute(
+        """SELECT q.image_path,q.image_alt,q.question_type,p.image_path AS passage_image_path
+           FROM questions q LEFT JOIN passages p ON p.id=q.passage_id
+           WHERE q.id=? AND q.qa_status='published' AND q.question_type!='hotspot'
+             AND EXISTS (
+               SELECT 1 FROM exam_questions eq
+               JOIN exams e ON e.id=eq.exam_id
+               WHERE eq.question_id=q.id AND e.track=q.track
+                 AND e.is_free=1 AND e.is_published=1
+             )""",
+        (question_id,),
+    ).fetchone()
+    if not row:
+        abort(404)
+    path = row["passage_image_path"] if passage else (
+        row["image_path"] if question_images.question_image_visible(row) else None
+    )
+    if not path or os.path.basename(path) != filename:
+        abort(404)
+    return question_images.serve_image(filename)
+
+
+@public.get("/free-practice/question-image/<int:question_id>/<path:filename>")
+def free_test_question_image(question_id, filename):
+    return _serve_public_question_image(question_id, filename)
+
+
+@public.get("/free-practice/passage-image/<int:question_id>/<path:filename>")
+def free_test_passage_image(question_id, filename):
+    return _serve_public_question_image(question_id, filename, passage=True)
 
 
 def quiz_schema(page, path):
@@ -449,6 +1215,9 @@ def sitemap():
     ]
     paths += [SAMPLE_PATH_PREFIX + slug for slug in SAMPLE_PAGES]
     paths += [GUIDES_PATH] + [GUIDES_PATH + "/" + slug for slug in GUIDES]
+    for catalog in public_test_catalog().values():
+        paths.extend((catalog["mixed_url"], catalog["diagnostic_url"]))
+        paths.extend(subject["url"] for subject in catalog["subjects"])
     base = SITE_CONFIG["canonical_base_url"].rstrip("/")
     body = render_template("public/sitemap.xml", paths=paths, base=base, updated=SITE_CONFIG["last_updated"])
     response = make_response(body)

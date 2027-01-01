@@ -219,6 +219,31 @@ CREATE TABLE IF NOT EXISTS student_reviews (
  created_at TEXT NOT NULL, approved_at TEXT,
  FOREIGN KEY(user_id) REFERENCES users(id)
 );
+CREATE TABLE IF NOT EXISTS public_free_test_attempts (
+ token_hash TEXT PRIMARY KEY,
+ track TEXT NOT NULL CHECK(track IN ('teas7','hesi_a2')),
+ test_kind TEXT NOT NULL CHECK(test_kind IN ('subject','mixed','diagnostic')),
+ subject TEXT,
+ subjects_json TEXT NOT NULL DEFAULT '[]',
+ question_ids_json TEXT NOT NULL,
+ exam_ids_json TEXT NOT NULL DEFAULT '[]',
+ answers_json TEXT NOT NULL DEFAULT '{}',
+ duration_minutes INTEGER,
+ started_at TEXT NOT NULL,
+ deadline_at TEXT,
+ status TEXT NOT NULL DEFAULT 'in_progress' CHECK(status IN ('in_progress','submitted')),
+ submitted_at TEXT,
+ created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_public_free_test_attempts_created
+ ON public_free_test_attempts(created_at);
+CREATE TABLE IF NOT EXISTS public_diagnostic_leads (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ email TEXT NOT NULL,
+ track TEXT NOT NULL CHECK(track IN ('teas7','hesi_a2')),
+ consented_at TEXT NOT NULL,
+ created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS image_library (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  original_name TEXT NOT NULL COLLATE NOCASE, stored_name TEXT NOT NULL,

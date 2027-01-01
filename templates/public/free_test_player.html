@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block body_class %}public-free-test-page{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<section class="page-hero page-hero--compact container public-test-player-header">
+  <div class="page-hero-copy">
+    <p class="eyebrow">Free test · no account required</p>
+    <h1>{{ test_title }}</h1>
+    <p class="hero-lede">{{ questions|length }} question{{ '' if questions|length == 1 else 's' }}. Your progress saves as you answer; answers are graded after you submit.</p>
+    {% if attempt['deadline_at'] %}
+    <p class="public-test-timer" data-public-test-timer data-deadline="{{ attempt['deadline_at'] }}" role="timer" aria-live="off">
+      Time remaining: <span data-timer-value>{{ duration_minutes }}:00</span>
+    </p>
+    {% else %}
+    <p class="hero-note">Untimed practice</p>
+    {% endif %}
+    <p class="public-test-save-status" data-public-test-save-status role="status" aria-live="polite">Progress saves as you answer.</p>
+  </div>
+</section>
+<section class="section container">
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('public.submit_free_test') }}" class="public-test-form"
+        data-public-free-test data-save-url="{{ url_for('public.save_free_test_answer') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="attempt_token" value="{{ token }}">
+    {% set numbering = namespace(value=0) %}
+    {% for group in groups %}
+      {% if group.passage_id and group.passage_body %}
+      <article class="card public-test-passage">
+        <p class="eyebrow">Reading passage</p>
+        <h2>{{ group.passage_title|plain_text or 'Passage' }}</h2>
+        <div class="public-test-passage-body">{{ group.passage_body|passage_text }}</div>
+        {% if group.passage_image_url %}
+        <figure class="content-figure">
+          <img src="{{ group.passage_image_url }}" alt="{{ group.passage_image_alt or 'Passage illustration' }}" loading="lazy">
+          {% if group.passage_image_caption %}<figcaption>{{ group.passage_image_caption }}</figcaption>{% endif %}
+        </figure>
+        {% endif %}
+      </article>
+      {% endif %}
+      {% for question in group.questions %}
+      {% set numbering.value = numbering.value + 1 %}
+      <article class="card public-test-question" id="public-question-{{ question.id }}"
+               data-public-question-id="{{ question.id }}" data-question-type="{{ question.question_type }}">
+        <div class="public-test-question-meta">
+          <span>Question {{ numbering.value }} of {{ questions|length }}</span>
+          <span>{{ question.subject }}{% if question.subtopic %} · {{ question.subtopic }}{% endif %}</span>
+        </div>
+        <div class="public-test-stem">{{ question.stem_html|rich_text }}</div>
+        {% if question.image_url %}
+        <figure class="content-figure">
+          <img src="{{ question.image_url }}" alt="{{ question.image_alt or 'Question illustration' }}" loading="lazy">
+          {% if question.image_caption %}<figcaption>{{ question.image_caption }}</figcaption>{% endif %}
+        </figure>
+        {% endif %}
+        {% if question.question_type in ('mcq', 'sata') %}
+        <fieldset class="public-test-options">
+          <legend>{{ 'Choose one answer' if question.question_type == 'mcq' else 'Choose all answers that apply' }}</legend>
+          {% for option in question.options %}
+          <label class="public-test-option">
+            <input type="{{ 'radio' if question.question_type == 'mcq' else 'checkbox' }}"
+                   name="answer_{{ question.id }}" value="{{ option.option_key }}"
+                   {% if question.question_type == 'mcq' and question.saved_answer == option.option_key %}checked{% elif question.question_type == 'sata' and question.saved_answer and option.option_key in question.saved_answer %}checked{% endif %}>
+            <span class="public-test-option-key">{{ option.option_key }}</span>
+            <span>{{ option.text_html|inline_text }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% elif question.question_type == 'fill_blank' %}
+        <label class="public-test-fill-answer">
+          Your answer
+          <input class="text-input" type="text" name="answer_{{ question.id }}" maxlength="500" autocomplete="off" value="{{ question.saved_answer or '' }}">
+        </label>
+        {% elif question.question_type == 'ordered' %}
+        <fieldset class="public-test-ordered-answer">
+          <legend>Arrange the items in order</legend>
+          {% for _ in question.options %}
+          {% set position = loop.index0 %}
+          <label>
+            Position {{ loop.index }}
+            <select class="text-input" name="answer_{{ question.id }}_{{ loop.index0 }}">
+              <option value="">Choose an item</option>
+              {% for option in question.options %}
+              <option value="{{ option.option_key }}" {% if question.saved_answer and question.saved_answer[position] == option.option_key %}selected{% endif %}>{{ option.option_key }}. {{ option.text_html|plain_text }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% endif %}
+      </article>
+      {% endfor %}
+    {% endfor %}
+    <div class="public-test-submit">
+      <button class="button {% if attempt['track'] == 'hesi_a2' %}button--hesi{% else %}button--teas{% endif %}" type="submit">Submit answers and see results</button>
+      <p class="fine-print">Answers and explanations appear only after you submit.</p>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/public_free_test.js') }}" defer></script>
+{% endblock %}
