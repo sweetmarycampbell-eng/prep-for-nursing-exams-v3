@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script type="application/ld+json">{{ (jsonld if jsonld is defined else {})|tojson }}</script>
+  {% for schema in additional_jsonld|default([]) %}<script type="application/ld+json">{{ schema|tojson }}</script>{% endfor %}
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -101,12 +102,19 @@
       </div>
     </div>
     <nav class="container footer-samples" aria-label="Free TEAS 7 practice questions">
-      <h2 class="footer-heading">Free TEAS 7 Practice Questions</h2>
+      <h2 class="footer-heading">TEAS 7 Subject Practice</h2>
       <ul class="footer-links">
-        <li><a href="{{ url_for('public.sample_questions', slug='science') }}">Science</a></li>
-        <li><a href="{{ url_for('public.sample_questions', slug='reading') }}">Reading</a></li>
-        <li><a href="{{ url_for('public.sample_questions', slug='math') }}">Math</a></li>
-        <li><a href="{{ url_for('public.sample_questions', slug='english') }}">English</a></li>
+        {% for subject_page in subject_page_registry.teas7 %}
+        <li><a href="{{ subject_page.path }}">{{ subject_page.subject }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <nav class="container footer-samples" aria-label="HESI A2 subject practice">
+      <h2 class="footer-heading">HESI A2 Subject Practice</h2>
+      <ul class="footer-links">
+        {% for subject_page in subject_page_registry.hesi_a2 %}
+        <li><a href="{{ subject_page.path }}">{{ subject_page.subject }}</a></li>
+        {% endfor %}
       </ul>
     </nav>
     <nav class="container footer-samples" aria-label="Study guides">

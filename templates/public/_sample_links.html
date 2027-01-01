@@ -1,8 +1,8 @@
 <ul class="sample-links">
-  {% for sample_slug, sample in sample_pages.items() %}
+  {% for subject_page in subject_page_registry.teas7 %}
   <li class="card sample-link-card">
     <span class="track-kicker">TEAS 7</span>
-    <h3><a href="{{ url_for('public.sample_questions', slug=sample_slug) }}">{{ sample.subject }} practice questions</a></h3>
+    <h3><a href="{{ subject_page.path }}">{{ subject_page.subject }} practice questions</a></h3>
     <p>Free questions with answers and explanations.</p>
   </li>
   {% endfor %}

@@ -9,6 +9,7 @@ from db import close_db, get_db, init_db
 from exam_display import register_filters
 from extensions import csrf, limiter
 from security import render_text, validate_single_session
+from subject_pages import SUBJECT_PAGE_REGISTRY
 
 
 def create_app(test_config=None):
@@ -64,6 +65,7 @@ def create_app(test_config=None):
             "site": config.SITE_CONFIG,
             "approved_review_count": approved_reviews,
             "last_updated": config.SITE_CONFIG["last_updated"],
+            "subject_page_registry": SUBJECT_PAGE_REGISTRY,
         }
 
     @app.after_request
