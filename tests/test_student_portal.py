@@ -624,3 +624,169 @@ def test_empty_student_sections_are_not_promoted_on_dashboard_or_sidebar(app):
     assert "Full simulations" not in html
     assert ">Flashcards</a>" not in html
     assert ">Study Resources</a>" not in html
+
+
+def test_fresh_exam_mode_never_reopens_an_unfinished_attempt(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    question_id = _create_question(app)
+    exam_id = _create_exam(app, [question_id])
+    _as_user(client, user_id, token)
+
+    tutor_id = _start(client, exam_id, "tutor")
+    assert _save(client, tutor_id, question_id, "A").status_code == 200
+    instructions = client.get(f"/student/exams/{exam_id}").get_data(as_text=True)
+    assert "Unfinished attempt" in instructions
+    assert "Tutor mode" in instructions
+    assert "1 of 1 answered" in instructions
+    assert "Last activity:" in instructions
+    assert f"Resume Tutor mode attempt" in instructions
+
+    resumed = client.post(
+        f"/student/exams/{exam_id}/start",
+        data={"action": "resume", "attempt_id": str(tutor_id)},
+    )
+    assert resumed.status_code == 302
+    assert resumed.location.endswith(f"/student/attempts/{tutor_id}")
+
+    timed = client.post(
+        f"/student/exams/{exam_id}/start",
+        data={"action": "fresh", "acknowledged": "1", "mode": "timed"},
+    )
+    timed_id = int(re.search(r"/student/attempts/(\d+)$", timed.location).group(1))
+    assert timed_id != tutor_id
+    assert _attempt_row(app, timed_id)["mode"] == "timed"
+
+    fresh = client.post(
+        f"/student/exams/{exam_id}/start",
+        data={"action": "fresh", "acknowledged": "1", "mode": "simulation"},
+    )
+    fresh_id = int(re.search(r"/student/attempts/(\d+)$", fresh.location).group(1))
+    assert fresh_id not in {tutor_id, timed_id}
+    assert _attempt_row(app, fresh_id)["mode"] == "simulation"
+    assert _attempt_row(app, tutor_id)["status"] == "in_progress"
+    with app.app_context():
+        assert get_db().execute(
+            "SELECT COUNT(*) FROM student_answers WHERE attempt_id=?", (fresh_id,)
+        ).fetchone()[0] == 0
+
+
+def test_interleaved_passage_questions_are_grouped_on_player_result_and_report(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    _as_user(client, user_id, token)
+    now = utcnow()
+    with app.app_context():
+        db = get_db()
+        p1 = db.execute(
+            """INSERT INTO passages(track,subject,title,body_html,created_at)
+               VALUES ('teas7','Reading','Passage One','Passage one text.',?)""",
+            (now,),
+        ).lastrowid
+        p2 = db.execute(
+            """INSERT INTO passages(track,subject,title,body_html,created_at)
+               VALUES ('teas7','Reading','Passage Two','Passage two text.',?)""",
+            (now,),
+        ).lastrowid
+        db.commit()
+    question_ids = [
+        _create_question(app, stem=f"Grouped question {index}")
+        for index in range(1, 6)
+    ]
+    passage_ids = [p1, p2, p1, None, p2]
+    with app.app_context():
+        db = get_db()
+        for question_id, passage_id in zip(question_ids, passage_ids):
+            db.execute(
+                "UPDATE questions SET passage_id=? WHERE id=?",
+                (passage_id, question_id),
+            )
+        db.commit()
+    exam_id = _create_exam(app, question_ids)
+    attempt_id = _start(client, exam_id)
+
+    player_html = client.get(f"/student/attempts/{attempt_id}").get_data(as_text=True)
+    expected_order = [question_ids[0], question_ids[2], question_ids[1], question_ids[4], question_ids[3]]
+    player_cards = [
+        int(value) for value in re.findall(
+            r'<article class="exam-question"[^>]*data-question-id="(\d+)"',
+            player_html,
+        )
+    ]
+    assert player_cards == expected_order
+    assert player_html.count(f'data-passage-template="{p1}"') == 1
+    assert player_html.count(f'data-passage-template="{p2}"') == 1
+
+    client.post(f"/student/attempts/{attempt_id}/submit")
+    result_html = client.get(f"/student/attempts/{attempt_id}/result").get_data(as_text=True)
+    result_cards = [
+        int(value) for value in re.findall(
+            r'<article class="result-question"[^>]*data-question-id="(\d+)"',
+            result_html,
+        )
+    ]
+    assert result_cards == expected_order
+    assert result_html.count('<details class="result-passage">') == 2
+
+    report_response = client.get(f"/student/attempts/{attempt_id}/report")
+    report_html = report_response.get_data(as_text=True)
+    report_cards = [
+        int(value) for value in re.findall(
+            r'<article class="result-question"[^>]*data-question-id="(\d+)"',
+            report_html,
+        )
+    ]
+    assert report_cards == expected_order
+    assert report_html.count('<details class="result-passage">') == 2
+    assert client.get(f"/student/attempts/{attempt_id}/report.pdf").status_code == 200
+
+
+def test_section_jump_links_use_unique_question_anchors(app):
+    client = app.test_client()
+    user_id, token = _create_user(app)
+    _as_user(client, user_id, token)
+    question_ids = [_create_question(app, stem=f"Section question {index}") for index in range(4)]
+    exam_id = _create_exam(app, [], sectioned=["Reading", "Reading"])
+    with app.app_context():
+        db = get_db()
+        section_ids = [
+            row["id"] for row in db.execute(
+                "SELECT id FROM exam_sections WHERE exam_id=? ORDER BY section_order",
+                (exam_id,),
+            ).fetchall()
+        ]
+        for section_index, section_id in enumerate(section_ids):
+            for question_order, question_id in enumerate(
+                question_ids[section_index * 2:(section_index + 1) * 2], 1
+            ):
+                db.execute(
+                    """INSERT INTO exam_questions(exam_id,section_id,question_id,question_order,points)
+                       VALUES (?,?,?,?,1)""",
+                    (exam_id, section_id, question_id, question_order),
+                )
+        db.commit()
+    attempt_id = _start(client, exam_id)
+    client.post(f"/student/attempts/{attempt_id}/submit")
+    result_html = client.get(f"/student/attempts/{attempt_id}/result").get_data(as_text=True)
+
+    all_ids = re.findall(r'\bid="([^"]+)"', result_html)
+    assert len(all_ids) == len(set(all_ids))
+    card_ids = re.findall(
+        r'<article class="result-question" id="([^"]+)" data-question-id="',
+        result_html,
+    )
+    jump_targets = re.findall(r'<a href="#(jump-q-[^"]+)" aria-label=', result_html)
+    assert len(card_ids) == len(set(card_ids)) == len(question_ids)
+    assert len(jump_targets) == len(question_ids)
+    assert all(jump_targets.count(card_id) == 1 for card_id in card_ids)
+    assert 'role="group" aria-label="Section 1"' in result_html
+    assert 'role="group" aria-label="Section 2"' in result_html
+
+    report_html = client.get(f"/student/attempts/{attempt_id}/report").get_data(as_text=True)
+    report_ids = re.findall(r'\bid="([^"]+)"', report_html)
+    assert len(report_ids) == len(set(report_ids))
+    report_card_ids = re.findall(
+        r'<article class="result-question" id="([^"]+)" data-question-id="',
+        report_html,
+    )
+    assert len(report_card_ids) == len(set(report_card_ids)) == len(question_ids)

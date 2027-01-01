@@ -76,7 +76,8 @@
 .exam-calculator-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .exam-calculator-grid button { min-height: 44px; border: 1px solid var(--portal-control-border); border-radius: 7px; background: var(--portal-surface); color: var(--portal-ink); cursor: pointer; font: inherit; }
 .exam-calculator-grid button:hover, .exam-calculator-grid button:focus-visible { border-color: var(--track-accent); }
-.result-question { padding: 20px 0; border-top: 1px solid var(--portal-border); }
+.exam-question { scroll-margin-top: 6rem; }
+.result-question { padding: 20px 0; border-top: 1px solid var(--portal-border); scroll-margin-top: 6rem; }
 .result-question:first-of-type { margin-top: 18px; }
 .result-options { display: grid; gap: 10px; padding-left: 0; list-style: none; }
 .result-options li { padding: 12px; border: 1px solid var(--portal-border); border-radius: 9px; }

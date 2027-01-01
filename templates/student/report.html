@@ -26,7 +26,7 @@
       </details>
       {% endif %}
       {% for question in group.questions %}
-      <article class="result-question" id="q-{{ question.question_order }}">
+      <article class="result-question" id="jump-q-{{ question.jump_index }}" data-question-id="{{ question.id }}">
         <h3>Question {{ question.question_order }}{% if show_pretest and question.is_unscored_pretest %} · Unscored pretest{% endif %}</h3>
         <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
         {% if question.image_url %}<img class="content-figure" src="{{ question.image_url }}" alt="{{ question.image_alt or 'Question image' }}">{% endif %}

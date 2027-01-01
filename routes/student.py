@@ -30,8 +30,8 @@ import question_images
 from analytics import get_student_analytics
 from db import get_db, utcnow
 from exam_display import (
-    answer_text, format_answer, format_datetime, format_duration, ordered_review, render_distractor_notes,
-    render_passage_text, render_rich_text, track_label,
+    answer_text, format_answer, format_datetime, format_duration, group_questions_by_passage,
+    ordered_review, render_distractor_notes, render_passage_text, render_rich_text, track_label,
 )
 from grading import grade_question
 from security import is_safe_url, role_required
@@ -41,6 +41,11 @@ TRACKS = tuple(config.TRACK_SUBJECT_PRESETS)
 PORTAL_ROLES = ("student", "admin", "examiner")
 CONFIDENCE_LEVELS = {"low", "medium", "high"}
 FLAG_REASONS = {"content_error", "answer_key", "typo", "accessibility", "other"}
+EXAM_MODE_LABELS = {
+    "tutor": "Tutor mode",
+    "timed": "Timed quiz",
+    "simulation": "Full simulation",
+}
 
 
 def _now():
@@ -1211,10 +1216,40 @@ def exam_instructions(exam_id):
            WHERE eq.exam_id=?""",
         (exam_id,),
     ).fetchone()
+    unfinished_attempt = _unfinished_attempt_for_exam(user, track, exam_id)
     return _render_portal(
         "student/exam_instructions.html", exam["title"], f"/student/exams/{exam_id}",
         user, track, dual, exam=exam, sections=sections, totals=totals,
+        unfinished_attempt=unfinished_attempt,
     )
+
+
+def _unfinished_attempt_for_exam(user, track, exam_id):
+    rows = get_db().execute(
+        """SELECT ea.id,ea.mode,ea.started_at,
+                  COALESCE((SELECT MAX(sa.answered_at) FROM student_answers sa
+                            WHERE sa.attempt_id=ea.id),ea.started_at) AS last_activity_at
+           FROM exam_attempts ea
+           WHERE ea.user_id=? AND ea.exam_id=? AND ea.track=? AND ea.status='in_progress'
+           ORDER BY ea.started_at DESC,ea.id DESC""",
+        (user["id"], exam_id, track),
+    ).fetchall()
+    for row in rows:
+        active = _begin_action(row["id"], user, track)
+        if not active:
+            continue
+        answers = get_db().execute(
+            "SELECT selected_answer_json FROM student_answers WHERE attempt_id=?",
+            (row["id"],),
+        ).fetchall()
+        attempt = dict(row)
+        attempt["answered_count"] = sum(
+            _has_answer(_decode_json(answer["selected_answer_json"], None))
+            for answer in answers
+        )
+        attempt["mode_label"] = EXAM_MODE_LABELS[attempt["mode"]]
+        return attempt
+    return None
 
 
 @student.post("/student/exams/<int:exam_id>/start")
@@ -1230,6 +1265,21 @@ def start_exam(exam_id):
     if not _exam_accessible(user, exam):
         flash("This exam is included with paid access for your track.", "warning")
         return redirect(url_for("public.pricing", track=track))
+    action = request.form.get("action", "fresh")
+    if action == "resume":
+        try:
+            attempt_id = int(request.form.get("attempt_id", ""))
+        except (TypeError, ValueError):
+            abort(400)
+        existing = _load_attempt(user, attempt_id, track)
+        if not existing or existing["exam_id"] != exam_id:
+            abort(404)
+        active = _begin_action(attempt_id, user, track)
+        if not active:
+            return redirect(url_for("student.result", attempt_id=attempt_id))
+        return redirect(url_for("student.attempt", attempt_id=attempt_id))
+    if action != "fresh":
+        abort(400)
     if request.form.get("acknowledged") != "1":
         flash("Please acknowledge the exam instructions before starting.", "warning")
         return redirect(url_for("student.exam_instructions", exam_id=exam_id))
@@ -1262,18 +1312,11 @@ def start_exam(exam_id):
            AND status='in_progress' ORDER BY started_at DESC""",
         (user["id"], exam_id),
     ).fetchall()
-    existing_id = None
     for existing in existing_rows:
         active = _load_attempt(user, existing["id"], track)
         deadline_at = _parse_datetime(_attempt_deadline(active)) if active else None
         if active and deadline_at and deadline_at <= _now():
             _finalize_attempt(db, active, "expired")
-        else:
-            existing_id = existing["id"]
-            break
-    if existing_id:
-        db.commit()
-        return redirect(url_for("student.attempt", attempt_id=existing_id))
     cur = db.execute(
         """INSERT INTO exam_attempts
            (user_id,exam_id,track,mode,status,current_section_order,started_at,
@@ -1317,7 +1360,7 @@ def attempt(attempt_id):
             LEFT JOIN exam_sections s ON s.id=eq.section_id
             LEFT JOIN passages p ON p.id=q.passage_id
             WHERE {' AND '.join(clauses)}
-            ORDER BY eq.question_order,eq.id""",
+            ORDER BY COALESCE(s.section_order,1),eq.question_order,eq.id""",
         params,
     ).fetchall()
     questions = []
@@ -1335,14 +1378,14 @@ def attempt(attempt_id):
         question["selected_answer"] = _decode_json(answer["selected_answer_json"], None) if answer else None
         question["eliminated_options"] = _decode_json(answer["is_eliminated_json"], []) if answer else []
         questions.append(_attach_attempt_images(question, attempt_id))
+    player_groups = group_questions_by_passage(questions)
+    questions = [question for group in player_groups for question in group["questions"]]
+    for jump_index, question in enumerate(questions, 1):
+        question["jump_index"] = jump_index
     if not questions:
         flash("This exam has no questions in the active section.", "warning")
     sections = _attempt_sections(attempt_id)
-    mode_label = {
-        "tutor": "Tutor mode",
-        "timed": "Timed quiz",
-        "simulation": "Full simulation",
-    }.get(attempt_row["mode"], "Exam")
+    mode_label = EXAM_MODE_LABELS.get(attempt_row["mode"], "Exam")
     deadline = _parse_datetime(_attempt_deadline(attempt_row))
     remaining_seconds = max(0, math.ceil((deadline - _now()).total_seconds())) if deadline else None
     timer_label = "{:02d}:{:02d}".format(*divmod(remaining_seconds, 60)) if remaining_seconds is not None else "No limit"
@@ -1350,6 +1393,7 @@ def attempt(attempt_id):
     return _render_portal(
         "student/attempt.html", attempt_row["exam_title"], f"/student/attempts/{attempt_id}",
         user, track, dual, exam_attempt=attempt_row, questions=questions,
+        player_groups=player_groups,
         sections=sections, locked_sections=locked, mode_label=mode_label,
         active_deadline=_attempt_deadline(attempt_row), remaining_seconds=remaining_seconds,
         timer_label=timer_label, has_next_section=has_next_section,
@@ -1774,25 +1818,6 @@ def _percentile_for(attempt):
     return percentile, population
 
 
-def _group_passage_questions(questions):
-    groups = []
-    for question in questions:
-        passage_id = question.get("passage_id")
-        key = passage_id if passage_id is not None else f"question-{question['id']}"
-        if not groups or groups[-1]["key"] != key:
-            groups.append({
-                "key": key,
-                "passage_title": question.get("passage_title"),
-                "passage_body": question.get("passage_body"),
-                "passage_image_url": question.get("passage_image_url"),
-                "passage_image_alt": question.get("passage_image_alt"),
-                "passage_image_caption": question.get("passage_image_caption"),
-                "questions": [],
-            })
-        groups[-1]["questions"].append(question)
-    return groups
-
-
 @student.route("/student/attempts/<int:attempt_id>/result", methods=["GET", "POST"])
 @role_required(*PORTAL_ROLES)
 def result(attempt_id):
@@ -1854,7 +1879,8 @@ def result(attempt_id):
            LEFT JOIN exam_sections s ON s.id=eq.section_id
            LEFT JOIN passages p ON p.id=q.passage_id
            LEFT JOIN student_answers sa ON sa.question_id=q.id AND sa.attempt_id=?
-           WHERE eq.exam_id=? ORDER BY eq.question_order,eq.id""",
+           WHERE eq.exam_id=?
+           ORDER BY COALESCE(s.section_order,1),eq.question_order,eq.id""",
         (attempt_id, attempt_row["exam_id"]),
     ).fetchall()
     review_questions = []
@@ -1877,7 +1903,12 @@ def result(attempt_id):
         if row["question_type"] == "ordered":
             item["ordered_review"] = ordered_review(item["correct_answer"], item["selected_answer"], item["options"])
         review_questions.append(item)
-    review_groups = _group_passage_questions(review_questions)
+    review_groups = group_questions_by_passage(review_questions)
+    review_questions = [
+        question for group in review_groups for question in group["questions"]
+    ]
+    for jump_index, question in enumerate(review_questions, 1):
+        question["jump_index"] = jump_index
     sections = _attempt_sections(attempt_id)
     return _render_portal(
         "student/result.html", f"Results: {attempt_row['exam_title']}",
@@ -1915,12 +1946,15 @@ def _report_data(attempt_id):
                   q.image_path,{_IMAGE_COLUMNS},
                   q.correct_answer_json,q.accepted_text_answers_json,q.hotspot_meta_json,
                   q.rationale_concept,q.rationale_steps,q.distractor_notes_json,q.mnemonic,q.is_unscored_pretest,
-                  eq.question_order,sa.selected_answer_json,sa.answer_change_count,
-                  sa.time_spent_sec,sa.is_correct
+                  eq.section_id,eq.question_order,s.title AS section_title,
+                  COALESCE(s.section_order,1) AS section_order,
+                  sa.selected_answer_json,sa.answer_change_count,sa.time_spent_sec,sa.is_correct
            FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
+           LEFT JOIN exam_sections s ON s.id=eq.section_id
            LEFT JOIN passages p ON p.id=q.passage_id
            LEFT JOIN student_answers sa ON sa.attempt_id=? AND sa.question_id=q.id
-           WHERE eq.exam_id=? AND q.track=? ORDER BY eq.question_order,eq.id""",
+           WHERE eq.exam_id=? AND q.track=?
+           ORDER BY COALESCE(s.section_order,1),eq.question_order,eq.id""",
         (attempt_id, attempt["exam_id"], attempt["track"]),
     ).fetchall()
     questions = []
@@ -1940,6 +1974,10 @@ def _report_data(attempt_id):
         item["distractor_notes_html"] = render_distractor_notes(
             row["distractor_notes_json"], row["question_type"], item["correct_answer"])
         questions.append(item)
+    groups = group_questions_by_passage(questions)
+    questions = [question for group in groups for question in group["questions"]]
+    for jump_index, question in enumerate(questions, 1):
+        question["jump_index"] = jump_index
     return viewer, attempt, questions
 
 
@@ -1952,7 +1990,7 @@ def attempt_report(attempt_id):
         "student/report.html", f"Score report: {attempt_row['exam_title']}",
         f"/student/attempts/{attempt_id}/report", viewer, report_track, False,
         exam_attempt=attempt_row, report_questions=questions,
-        report_groups=_group_passage_questions(questions),
+        report_groups=group_questions_by_passage(questions),
         show_pretest=viewer["role"] != "student",
     )
 
@@ -2021,7 +2059,7 @@ def attempt_report_pdf(attempt_id):
         paragraph(f"Completed: {format_datetime(attempt_row['submitted_at'], current_app.config.get('DISPLAY_TIME_ZONE', 'Africa/Nairobi'))}"),
         Spacer(1, 8),
     ]
-    for group in _group_passage_questions(questions):
+    for group in group_questions_by_passage(questions):
         if group["passage_body"]:
             story.append(paragraph(group["passage_title"] or "Reading passage", heading_style))
             for passage_paragraph in re.split(r"\n\s*\n", render_passage_text(group["passage_body"]).__html__()):

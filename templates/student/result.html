@@ -43,8 +43,16 @@
     <p class="portal-kicker">Review each response</p><h2>Question-by-question review</h2>
     <nav class="question-jump-nav" aria-label="Jump to question">
       <a href="#portal-main">Back to top</a>
-      {% for question in questions %}
-      <a href="#q-{{ question.question_order }}" aria-label="Question {{ question.question_order }}: {{ 'correct' if question.is_correct else 'incorrect' if question.is_correct is not none else 'unanswered' }}" class="question-jump-link {% if question.is_correct %}result-correct{% elif question.is_correct is not none %}result-wrong{% else %}question-jump-unanswered{% endif %}">{{ question.question_order }} <span aria-hidden="true">{{ '✓' if question.is_correct else '×' if question.is_correct is not none else '–' }}</span></a>
+      {% for section_order, section_questions in questions|groupby('section_order') %}
+      {% set section_label = section_questions[0].section_title or ('Section ' ~ section_order) %}
+      <div class="question-jump-section" role="group" aria-label="{{ section_label }}">
+        {% if sections|length > 1 %}<span class="question-jump-section-label">{{ section_label }}</span>{% endif %}
+        <div class="question-jump-links">
+        {% for question in section_questions %}
+        <a href="#jump-q-{{ question.jump_index }}" aria-label="{{ section_label ~ ', ' if sections|length > 1 else '' }}Question {{ question.question_order }}: {{ 'correct' if question.is_correct else 'incorrect' if question.is_correct is not none else 'unanswered' }}" class="question-jump-link {% if question.is_correct %}result-correct{% elif question.is_correct is not none %}result-wrong{% else %}question-jump-unanswered{% endif %}">{{ question.question_order }} <span aria-hidden="true">{{ '✓' if question.is_correct else '×' if question.is_correct is not none else '–' }}</span></a>
+        {% endfor %}
+        </div>
+      </div>
       {% endfor %}
     </nav>
     {% for group in review_groups %}
@@ -56,7 +64,7 @@
     </details>
     {% endif %}
     {% for question in group.questions %}
-    <article class="result-question" id="q-{{ question.question_order }}">
+    <article class="result-question" id="jump-q-{{ question.jump_index }}" data-question-id="{{ question.id }}">
       <header class="student-inline">
         <span class="student-badge">Question {{ question.question_order }}</span>
         {% if question.is_correct %}<span class="student-badge result-correct">Correct</span>

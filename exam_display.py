@@ -327,6 +327,42 @@ def render_passage_text(value):
     return Markup(re.sub(r"<p(?:\s[^>]*)?>", number_paragraph, rendered))
 
 
+def group_questions_by_passage(questions):
+    groups = []
+    passage_groups = {}
+    for question in questions:
+        passage_id = question.get("passage_id")
+        if passage_id is None:
+            groups.append({
+                "key": ("question", question["id"]),
+                "passage_id": None,
+                "passage_title": None,
+                "passage_body": None,
+                "passage_image_url": None,
+                "passage_image_alt": None,
+                "passage_image_caption": None,
+                "questions": [question],
+            })
+            continue
+
+        group = passage_groups.get(passage_id)
+        if group is None:
+            group = {
+                "key": ("passage", passage_id),
+                "passage_id": passage_id,
+                "passage_title": question.get("passage_title"),
+                "passage_body": question.get("passage_body"),
+                "passage_image_url": question.get("passage_image_url"),
+                "passage_image_alt": question.get("passage_image_alt"),
+                "passage_image_caption": question.get("passage_image_caption"),
+                "questions": [],
+            }
+            passage_groups[passage_id] = group
+            groups.append(group)
+        group["questions"].append(question)
+    return groups
+
+
 def render_inline_text(value):
     """Render short text such as an answer choice without block elements."""
     text = _prepare(value)

@@ -47,11 +47,16 @@
     {% endif %}
     <section class="exam-question-pane" data-question-pane aria-label="Exam question">
       <div class="exam-question-list">
+      {% for group in player_groups if group.passage_id and (group.passage_body or group.passage_image_url) %}
+        <template data-passage-template="{{ group.passage_id }}">
+          <h2>{{ group.passage_title|plain_text or 'Reading passage' }}</h2>{{ group.passage_body|passage_text }}{{ passage_figure(group) }}
+        </template>
+      {% endfor %}
       {% for question in questions %}
         {% set answer = question.answer %}
         {% set selected = question.selected_answer %}
         {% set eliminated = question.eliminated_options %}
-        <article class="exam-question" data-question-card data-question-id="{{ question.id }}"
+        <article class="exam-question" id="jump-q-{{ question.jump_index }}" data-question-card data-question-id="{{ question.id }}"
           data-question-type="{{ question.question_type }}" data-section-order="{{ question.section_order }}" data-passage-id="{{ question.passage_id or '' }}"
           data-initial-answer="{{ answer.selected_answer_json if answer and answer.selected_answer_json else '' }}"
           data-initial-eliminated="{{ answer.is_eliminated_json if answer and answer.is_eliminated_json else '[]' }}"
@@ -62,11 +67,6 @@
           </div>
           <div class="exam-stem rich-text">{{ question.stem_html|rich_text }}</div>
           {{ question_figure(question) }}
-          {% if question.passage_id and (question.passage_body or question.passage_image_url) %}
-          <template data-passage-template="{{ question.passage_id }}">
-            <h2>{{ question.passage_title|plain_text or 'Reading passage' }}</h2>{{ question.passage_body|passage_text }}{{ passage_figure(question) }}
-          </template>
-          {% endif %}
           {% if question.question_type in ('mcq','sata') %}
           <div class="exam-options" role="group" aria-label="Answer choices">
             {% for option in question.options %}

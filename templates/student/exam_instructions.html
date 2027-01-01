@@ -25,13 +25,30 @@
   </section>
   <section class="student-card">
     <h2>Choose your mode</h2>
+    {% if unfinished_attempt %}
+    <aside class="unfinished-attempt-card portal-alert portal-alert--warning" aria-labelledby="unfinished-attempt-heading">
+      <div>
+        <h3 id="unfinished-attempt-heading">Unfinished attempt</h3>
+        <p><strong>{{ unfinished_attempt.mode_label }}</strong> · {{ unfinished_attempt.answered_count }} of {{ totals.total }} answered</p>
+        <p>Last activity: {{ unfinished_attempt.last_activity_at|datetime_display }}</p>
+      </div>
+      <form method="post" action="{{ url_for('student.start_exam', exam_id=exam.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="resume">
+        <input type="hidden" name="attempt_id" value="{{ unfinished_attempt.id }}">
+        <button class="student-button" type="submit">Resume {{ unfinished_attempt.mode_label }} attempt</button>
+      </form>
+    </aside>
+    {% endif %}
     <form class="student-form" method="post" action="{{ url_for('student.start_exam', exam_id=exam.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="fresh">
       <label class="mode-choice"><input type="radio" name="mode" value="tutor"><span><strong>Tutor Mode</strong><br><span class="portal-muted">Relaxed pace, check an answer at any time, and see rationale immediately.</span></span></label>
       <label class="mode-choice"><input type="radio" name="mode" value="timed" checked><span><strong>Timed Quiz Mode</strong><br><span class="portal-muted">Server-timed quiz; rationales appear after you submit.</span></span></label>
       <label class="mode-choice"><input type="radio" name="mode" value="simulation"><span><strong>Full Simulation Mode</strong><br><span class="portal-muted">Strict section timer{% if not exam.allow_section_backtrack %} with locked sections{% endif %}; optional fullscreen prompt.</span></span></label>
       <label class="inline-choice"><input type="checkbox" name="acknowledged" value="1" required> I have reviewed the blueprint and understand that timed answers are saved as I work.</label>
-      <button class="student-button student-button--primary" type="submit">Start exam</button>
+      {% if unfinished_attempt %}<p class="portal-muted">Starting fresh creates a new attempt; the unfinished attempt remains separate.</p>{% endif %}
+      <button class="student-button student-button--primary" type="submit">{{ 'Start fresh attempt' if unfinished_attempt else 'Start exam' }}</button>
     </form>
   </section>
 </div>

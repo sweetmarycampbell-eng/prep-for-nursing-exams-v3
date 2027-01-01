@@ -85,7 +85,7 @@
   const showPassage = (card) => {
     const passageId = card.dataset.passageId;
     const template = passageId
-      ? [...card.querySelectorAll("[data-passage-template]")].find((item) => item.dataset.passageTemplate === passageId)
+      ? [...player.querySelectorAll("[data-passage-template]")].find((item) => item.dataset.passageTemplate === passageId)
       : null;
     const available = Boolean(template && passage);
     workspace.classList.toggle("exam-workspace--single", !available);

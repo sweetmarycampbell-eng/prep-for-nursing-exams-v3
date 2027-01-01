@@ -321,11 +321,11 @@ def test_result_and_report_have_passage_groups_and_keyboard_navigator(app, clien
     client.post(url + "/submit")
     result = _page(client, url + "/result")
     report = _page(client, url + "/report")
-    assert 'aria-label="Jump to question"' in result and 'href="#q-1"' in result
+    assert 'aria-label="Jump to question"' in result and 'href="#jump-q-1"' in result
     assert 'href="#portal-main">Back to top</a>' in result
     assert result.count('class="result-passage"') == 2
     assert "Passage A paragraph one." in result and "Paragraph 1" in result and "Paragraph 2" in result
-    assert f'id="q-1"' in result and f'id="q-4"' in result
+    assert f'id="jump-q-1"' in result and f'id="jump-q-4"' in result
     assert report.count('class="result-passage"') == 2
     assert "Answer options" in report and "Memory cue:" in report
     assert "Why the wrong answers are wrong:" in report
