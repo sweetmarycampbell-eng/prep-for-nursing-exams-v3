@@ -21,7 +21,7 @@
         <fieldset class="auth-track-picker">
           <legend class="search-label">Choose an exam track</legend>
           <div class="auth-track-option auth-track-option--teas">
-            <input id="track-teas7" type="radio" name="track" value="teas7" {% if track != 'hesi_a2' %}checked{% endif %}>
+            <input id="track-teas7" type="radio" name="track" value="teas7" required {% if track == 'teas7' %}checked{% endif %}>
             <label for="track-teas7">ATI TEAS 7<span>Teal track</span></label>
           </div>
           <div class="auth-track-option auth-track-option--hesi">

@@ -128,7 +128,10 @@ def teas7():
         "/teas-7",
         {"@context": "https://schema.org", "@type": "Course", "name": "ATI TEAS 7 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
-    return render_template("public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES, guides=GUIDES, **meta)
+    return render_template(
+        "public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES,
+        guides=GUIDES, page_track="teas7", **meta,
+    )
 
 
 @public.get("/hesi-a2")
@@ -144,7 +147,7 @@ def hesi_a2():
         "/hesi-a2",
         {"@context": "https://schema.org", "@type": "Course", "name": "HESI A2 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
     )
-    return render_template("public/hesi_a2.html", blueprint=blueprint, **meta)
+    return render_template("public/hesi_a2.html", blueprint=blueprint, page_track="hesi_a2", **meta)
 
 
 @public.get("/free-practice")
@@ -174,7 +177,10 @@ def free_practice():
         "Start your nursing entrance exam practice free. Try TEAS 7 sample questions with answers or take a full free TEAS 7 practice test with an account.",
         "/free-practice",
     )
-    return render_template("public/free_practice.html", track_filter=track, grouped_exams=grouped, sample_pages=SAMPLE_PAGES, **meta)
+    return render_template(
+        "public/free_practice.html", track_filter=track, page_track=track,
+        grouped_exams=grouped, sample_pages=SAMPLE_PAGES, **meta,
+    )
 
 
 def quiz_schema(page, path):
@@ -228,7 +234,10 @@ def sample_questions(slug):
     ).fetchall()
     exam_id = next((row["id"] for row in free_exams if sample_slug_for_subject(row["subject"]) == slug), None)
     links = exam_entry_links(exam_id, "teas7", signed_in_track())
-    return render_template("public/sample_questions.html", slug=slug, page=page, sample_pages=SAMPLE_PAGES, links=links, **meta)
+    return render_template(
+        "public/sample_questions.html", slug=slug, page=page,
+        sample_pages=SAMPLE_PAGES, links=links, page_track="teas7", **meta,
+    )
 
 
 def _absolute(path):
@@ -301,7 +310,9 @@ def guide(slug):
 
 @public.get("/pricing")
 def pricing():
-    selected_track = request.args.get("track", "teas7")
+    requested_track = request.args.get("track", "")
+    page_track = requested_track if requested_track in ("teas7", "hesi_a2") else ""
+    selected_track = requested_track or "teas7"
     if selected_track not in ("teas7", "hesi_a2"):
         selected_track = "teas7"
     meta = page_meta(
@@ -319,6 +330,7 @@ def pricing():
         "public/pricing.html",
         plans=PLAN_CATALOG,
         selected_track=selected_track,
+        page_track=page_track,
         pricing_user=pricing_user,
         checkout_configured=bool(current_app.config.get("PAYSTACK_SECRET_KEY")),
         **meta,

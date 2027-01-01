@@ -27,7 +27,10 @@ def test_guide_page(client, slug):
     for anchor, heading in guide["sections"]:
         assert 'href="#{}"'.format(anchor) in main
         assert '<h2 id="{}">{}</h2>'.format(anchor, heading) in main
-    for path in SAMPLE_PATHS + ["/free-practice", "/teas-7", "/pricing", "/register?track=teas7"]:
+    for path in SAMPLE_PATHS + [
+        "/free-practice", "/teas-7", "/pricing",
+        "/register?track=teas7", "/register?track=hesi_a2",
+    ]:
         assert 'href="{}"'.format(path) in main
     for path in set(re.findall(r'href="(/[^"]*)"', main)):
         assert client.get(path).status_code == 200, path
@@ -48,6 +51,9 @@ def test_guides_index_sitemap_and_links(client):
     page = response.get_data(as_text=True)
     assert "Study Guides" in re.search(r"<title>(.*?)</title>", page).group(1)
     paths = ["/guides/" + slug for slug in GUIDES]
+    main = _main(page)
+    assert 'href="/register?track=teas7"' in main
+    assert 'href="/register?track=hesi_a2"' in main
     teas = _main(client.get("/teas-7").get_data(as_text=True))
     footer = re.search(r"<footer.*?</footer>", client.get("/about").get_data(as_text=True), re.DOTALL).group(0)
     sitemap = client.get("/sitemap.xml").get_data(as_text=True)
