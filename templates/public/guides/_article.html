@@ -7,6 +7,7 @@
   <h1>{{ guide.heading }}</h1>
   <p class="hero-lede">{{ guide.intro }}</p>
   <p class="legal-updated">By {{ site.brand_name }} · Updated <time datetime="{{ guide.modified }}">{{ guide.updated_label }}</time></p>
+  {% if guide.get("reviewer") %}<p class="legal-updated">Reviewed by {{ guide.reviewer }}</p>{% endif %}
 </div></section>
 <div class="section container guide-body">
   <nav class="card guide-toc" aria-labelledby="toc-title">
@@ -14,6 +15,15 @@
     <ol>{% for anchor, heading in guide.sections %}<li><a href="#{{ anchor }}">{{ heading }}</a></li>{% endfor %}</ol>
   </nav>
   {% block article %}{% endblock %}
+  {% if related_subject_links or related_test_links %}
+  <section class="guide-related" aria-labelledby="guide-related-title">
+    <h2 id="guide-related-title">Related practice</h2>
+    <ul class="track-picker-inline">
+      {% for item in related_subject_links %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>{% endfor %}
+      {% for item in related_test_links %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   <section class="guide-sources" aria-labelledby="sources">
     <h2 id="sources">Sources</h2>
     <p>Exam details were checked in December 2026. Requirements change, so confirm them with your program and the exam provider.</p>
