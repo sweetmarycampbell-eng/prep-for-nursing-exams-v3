@@ -124,6 +124,23 @@ def _published_test_counts_by_subject(track):
     return {row["subject"]: row["test_count"] for row in rows}
 
 
+def _public_flashcard_track_summaries(track=None):
+    decks = _public_flashcard_decks(get_db(), track)
+    summaries = []
+    for track_slug, track_key in PUBLIC_TRACKS.items():
+        track_decks = [deck for deck in decks if deck["track"] == track_key]
+        if track_decks:
+            summaries.append({
+                "track": track_key,
+                "track_slug": track_slug,
+                "track_label": TRACK_LABELS[track_key],
+                "path": url_for("public.flashcards_track", track_slug=track_slug),
+                "deck_count": len(track_decks),
+                "card_count": sum(deck["card_count"] for deck in track_decks),
+            })
+    return summaries
+
+
 def _feature_screenshot(track, key):
     screenshot = config.FEATURE_SHOWCASE_SCREENSHOTS[track][key]
     path = (screenshot.get("path") or "").strip()
@@ -335,10 +352,21 @@ def home():
         "/",
         jsonld,
     )
+    catalogs = public_test_catalog()
+    featured_catalog = catalogs.get("teas7") or catalogs.get("hesi_a2")
+    if featured_catalog:
+        free_practice_url = featured_catalog["diagnostic_url"]
+    else:
+        free_practice_url = url_for(
+            "public.sample_questions", slug=next(iter(SAMPLE_PAGES))
+        )
     return render_template(
         "public/home.html",
         sample_pages=SAMPLE_PAGES,
         lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        home_free_practice_url=free_practice_url,
+        home_free_practice_cta_label=config.HOME_FREE_PRACTICE_CTA_LABEL,
+        flashcard_preview_tracks=_public_flashcard_track_summaries(),
         **meta,
     )
 
@@ -564,15 +592,34 @@ def free_practice():
         exam["links"] = exam_entry_links(exam["id"], exam["track"], active_track)
         exam["sample_slug"] = sample_slug_for_subject(exam["subject"]) if exam["track"] == "teas7" else None
         grouped.setdefault(row["track"], {}).setdefault(row["subject"] or "Practice", []).append(exam)
+    test_catalog = public_test_catalog(track or None)
+    test_track_labels = [catalog["track_label"] for catalog in test_catalog.values()]
+    if test_track_labels:
+        if len(test_track_labels) > 1:
+            track_list = "{} and {}".format(
+                ", ".join(test_track_labels[:-1]), test_track_labels[-1]
+            )
+        else:
+            track_list = test_track_labels[0]
+        hero_lede = config.FREE_PRACTICE_HERO_COPY["available"].format(
+            tracks=track_list
+        )
+    else:
+        hero_lede = config.FREE_PRACTICE_HERO_COPY["unavailable"]
     meta = page_meta(
-        "Free TEAS 7 Practice Tests & Questions | PrepForNursingExams",
-        "Take free TEAS 7 and HESI A2 subject tests and short diagnostics without an account. Review your score and explanations after submitting.",
+        config.FREE_PRACTICE_PAGE_TITLE,
+        config.FREE_PRACTICE_PAGE_DESCRIPTION,
         "/free-practice",
     )
     return render_template(
         "public/free_practice.html", track_filter=track, page_track=track,
         grouped_exams=grouped, sample_pages=SAMPLE_PAGES,
-        public_test_catalog=public_test_catalog(track or None), **meta,
+        public_test_catalog=test_catalog,
+        free_practice_hero_lede=hero_lede,
+        flashcard_preview_tracks=_public_flashcard_track_summaries(
+            track or None
+        ),
+        **meta,
     )
 
 

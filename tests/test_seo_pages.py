@@ -113,7 +113,8 @@ def test_free_practice_card_details_and_links(app, client):
     assert "Read free Math sample questions" in page
     hesi = client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
     assert "Free samples are being prepared." in hesi
-    assert "Start your HESI A2 practice at no cost." in hesi
+    assert "Browse free subject pages and available flashcard previews." in hesi
+    assert "without an account" not in hesi
     assert "Read free TEAS 7 sample questions" not in hesi
 
 

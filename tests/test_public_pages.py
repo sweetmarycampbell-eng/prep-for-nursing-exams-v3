@@ -84,6 +84,126 @@ def test_header_get_started_follows_track_context_without_neutral_default(client
     assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in filtered_hesi
 
 
+def test_home_free_cta_falls_back_to_public_sample_and_keeps_track_navigation(client):
+    from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX
+
+    page = client.get("/").get_data(as_text=True)
+    sample_slug = next(iter(SAMPLE_PAGES))
+    assert 'href="{}{}"'.format(SAMPLE_PATH_PREFIX, sample_slug) in page
+    assert config.HOME_FREE_PRACTICE_CTA_LABEL in page
+    assert "<h1>TEAS 7 and HESI A2<br> <span>practice tests.</span></h1>" in page
+    assert "hero-canvas" in page
+    assert "hero3d.js" in page
+    assert "${}".format(
+        min(plan["amount_minor"] for plan in config.PLAN_CATALOG.values()) / 100
+    ).rstrip("0").rstrip(".") in page
+
+    from subject_pages import SUBJECT_PAGE_REGISTRY
+
+    for subject_page in SUBJECT_PAGE_REGISTRY["hesi_a2"]:
+        assert 'href="{}"'.format(subject_page["path"]) in page
+    footer = re.search(r"<footer.*?</footer>", page, re.DOTALL).group(0)
+    for subject_page in SUBJECT_PAGE_REGISTRY["hesi_a2"]:
+        assert 'href="{}"'.format(subject_page["path"]) in footer
+
+
+def test_home_primary_free_cta_uses_available_no_account_diagnostic(app, client):
+    with app.app_context():
+        db = get_db()
+        now = utcnow()
+        exam_id = db.execute(
+            """INSERT INTO exams
+               (track,subject,slug,title,exam_kind,duration_minutes,is_free,is_published,created_at,updated_at)
+               VALUES ('hesi_a2','Math','hesi-home-free','HESI Home Free','free_sample',50,1,1,?,?)""",
+            (now, now),
+        ).lastrowid
+        question_id = db.execute(
+            """INSERT INTO questions
+               (track,subject,question_type,stem_html,qa_status,created_at,updated_at)
+               VALUES ('hesi_a2','Math','mcq','Private question stem','published',?,?)""",
+            (now, now),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO exam_questions (exam_id,question_id,question_order) VALUES (?,?,1)",
+            (exam_id, question_id),
+        )
+        db.execute(
+            """INSERT INTO flashcards
+               (track,subject,front_html,back_html,is_published,created_at)
+               VALUES ('hesi_a2','Math','Front','Back',1,?)""",
+            (now,),
+        )
+        db.commit()
+    page = client.get("/").get_data(as_text=True)
+    hero = re.search(r'<section class="hero container".*?</section>', page, re.DOTALL).group(0)
+    assert 'href="/free-practice/diagnostic/hesi-a2"' in hero
+    assert 'href="/flashcards/hesi-a2"' in page
+    assert "Private question stem" not in page
+
+
+def test_free_practice_hub_has_track_filtered_no_account_and_account_resources(app, client):
+    with app.app_context():
+        db = get_db()
+        now = utcnow()
+        free_exam_id = db.execute(
+            """INSERT INTO exams
+               (track,subject,slug,title,exam_kind,duration_minutes,is_free,is_published,created_at,updated_at)
+               VALUES ('hesi_a2','Math','hesi-hub-free','HESI Hub Free Exam','free_sample',50,1,1,?,?)""",
+            (now, now),
+        ).lastrowid
+        free_question_id = db.execute(
+            """INSERT INTO questions
+               (track,subject,question_type,stem_html,qa_status,created_at,updated_at)
+               VALUES ('hesi_a2','Math','mcq','Private free question stem','published',?,?)""",
+            (now, now),
+        ).lastrowid
+        db.execute(
+            "INSERT INTO exam_questions (exam_id,question_id,question_order) VALUES (?,?,1)",
+            (free_exam_id, free_question_id),
+        )
+        account_exam_id = db.execute(
+            """INSERT INTO exams
+               (track,subject,slug,title,exam_kind,duration_minutes,is_free,is_published,created_at,updated_at)
+               VALUES ('hesi_a2','Reading','hesi-hub-account','HESI Account Exam','free_sample',60,1,1,?,?)""",
+            (now, now),
+        ).lastrowid
+        db.execute(
+            """INSERT INTO flashcards
+               (track,subject,front_html,back_html,is_published,created_at)
+               VALUES ('hesi_a2','Math','Front','Back',1,?)""",
+            (now,),
+        )
+        db.commit()
+
+    page = client.get("/free-practice").get_data(as_text=True)
+    assert "No account required" in page
+    assert 'href="/free-practice/hesi-a2/math"' in page
+    assert 'href="/free-practice/diagnostic/hesi-a2"' in page
+    assert "Private free question stem" not in page
+    assert 'href="/flashcards/hesi-a2"' in page
+    assert 'href="/register?track=hesi_a2&amp;next=/student/exams/{}"'.format(
+        account_exam_id
+    ) in page
+    assert 'href="/hesi-a2-practice-questions/math"' in page
+    assert 'href="/teas-7-practice-questions/reading"' in page
+    assert page.index("no-account-practice-title") < page.index("subject-page-directory") < page.index(
+        "free-practice-flashcards-title"
+    ) < page.index("account-based-free-exams-title")
+
+    hesi_page = client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
+    assert "HESI Hub Free Exam" in hesi_page
+    assert "HESI Account Exam" in hesi_page
+    assert 'href="/flashcards/hesi-a2"' in hesi_page
+    assert "Take published free practice for HESI A2 without an account." in hesi_page
+    hesi_main = re.search(r"<main.*?</main>", hesi_page, re.DOTALL).group(0)
+    assert 'href="/teas-7-practice-questions/reading"' not in hesi_main
+    assert 'href="/free-practice/teas-7"' not in hesi_page
+
+    teas_page = client.get("/free-practice?track=teas7").get_data(as_text=True)
+    assert 'href="/free-practice/hesi-a2/math"' not in teas_page
+    assert 'href="/flashcards/hesi-a2"' not in teas_page
+
+
 def test_teas_landing_order_counts_links_and_schemas(app, client):
     response = client.get("/teas-7")
     assert response.status_code == 200

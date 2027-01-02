@@ -7,6 +7,7 @@
     <h1>TEAS 7 and HESI A2<br> <span>practice tests.</span></h1>
     <p class="hero-lede">Build confidence with nursing entrance exam practice that pairs clear rationales with a study plan that keeps your next step in view.</p>
     <div class="hero-actions">
+      <a class="button button--teas" href="{{ home_free_practice_url }}">{{ home_free_practice_cta_label }}</a>
       <a class="button button--teas" href="{{ url_for('public.teas7') }}">Explore TEAS 7</a>
       <a class="button button--hesi" href="{{ url_for('public.hesi_a2') }}">Explore HESI A2</a>
     </div>
@@ -65,6 +66,42 @@
   </div>
   {% include "public/_sample_links.html" %}
 </section>
+
+<section class="section container sample-links-section" aria-labelledby="hesi-sample-links-title">
+  <div class="section-heading">
+    <p class="eyebrow">Explore HESI A2 by subject</p>
+    <h2 id="hesi-sample-links-title">HESI A2 subject pages and free questions.</h2>
+    <p>Programs choose which HESI A2 subjects they require. Check your program's list and explore the subject pages.</p>
+  </div>
+  <ul class="sample-links">
+    {% for subject_page in subject_page_registry.hesi_a2 %}
+    <li class="card sample-link-card">
+      <span class="track-kicker">HESI A2</span>
+      <h3><a href="{{ subject_page.path }}">{{ subject_page.subject }} practice</a></h3>
+      <p>Subject overview and available free questions.</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if flashcard_preview_tracks %}
+<section class="section container sample-links-section" aria-labelledby="home-flashcard-previews-title">
+  <div class="section-heading">
+    <p class="eyebrow">Free study resources</p>
+    <h2 id="home-flashcard-previews-title">Flashcard previews.</h2>
+    <p>Browse published cards by track and subject.</p>
+  </div>
+  <ul class="sample-links">
+    {% for item in flashcard_preview_tracks %}
+    <li class="card sample-link-card">
+      <span class="track-kicker">{{ item.track_label }}</span>
+      <h3><a href="{{ item.path }}">{{ item.track_label }} flashcards</a></h3>
+      <p>{{ item.deck_count }} subject decks · {{ item.card_count }} published flashcards</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section class="section section--soft" aria-labelledby="how-title">
   <div class="container">
