@@ -1,0 +1,52 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  <section class="portal-content-card">
+    <div class="admin-section-heading">
+      <div><p class="portal-kicker">Privacy-preserving aggregate data</p><h2>Anonymous free-practice statistics</h2>
+        <p>Displayed dates use {{ time_zone }}. Raw attempts are retained only for the configured period.</p></div>
+    </div>
+    {% if oldest_started %}<p class="portal-muted">Oldest available record: {{ oldest_started }}</p>{% endif %}
+    <form class="admin-filter-form" method="get" action="{{ url_for('admin.free_practice_statistics') }}">
+      <label>From date<input class="text-input" type="date" name="from" value="{{ filters['from'] }}"></label>
+      <label>Through date<input class="text-input" type="date" name="to" value="{{ filters['to'] }}"></label>
+      <button class="button button--small" type="submit">Apply date range</button>
+      <a class="button button--small button--outline" href="{{ url_for('admin.free_practice_statistics') }}">Clear</a>
+    </form>
+    {% if no_data %}<p class="portal-muted">No anonymous test statistics are available for this date range.</p>{% endif %}
+  </section>
+
+  <section class="portal-content-card">
+    <h2>By track</h2>
+    {% with rows=track_rows, dimension='track' %}{% include "admin/_free_practice_stats_table.html" %}{% endwith %}
+  </section>
+  <section class="portal-content-card">
+    <h2>By test type</h2>
+    {% with rows=kind_rows, dimension='kind' %}{% include "admin/_free_practice_stats_table.html" %}{% endwith %}
+  </section>
+  <section class="portal-content-card">
+    <h2>By subject</h2>
+    {% with rows=subject_rows, dimension='subject' %}{% include "admin/_free_practice_stats_table.html" %}{% endwith %}
+  </section>
+  <section class="portal-content-card">
+    <h2>By day</h2>
+    {% with rows=day_rows, dimension='day' %}{% include "admin/_free_practice_stats_table.html" %}{% endwith %}
+  </section>
+
+  <section class="portal-content-card">
+    <h2>Diagnostic conversion</h2>
+    <p>Conversion counts are based on a diagnostic submission followed by a same-browser signup attributed within the retention window.</p>
+    <div class="portal-table-wrap"><table class="portal-table">
+      <thead><tr><th>Track</th><th>Submitted diagnostics</th><th>Converted signups</th><th>Conversion percent</th></tr></thead>
+      <tbody>
+      {% for track, counts in conversions.items() %}
+        <tr><th scope="row">{{ 'ATI TEAS 7' if track == 'teas7' else 'HESI A2' }}</th>
+          <td>{{ counts.submitted }}</td><td>{{ counts.converted }}</td>
+          <td>{{ counts.percent if counts.percent is not none else '—' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

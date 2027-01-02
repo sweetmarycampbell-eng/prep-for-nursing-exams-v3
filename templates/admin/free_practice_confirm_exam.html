@@ -1,0 +1,25 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  <section class="portal-content-card">
+    <p class="portal-kicker">Public visibility confirmation</p>
+    <h2>Make “{{ exam.title }}” available to visitors?</h2>
+    <p>This change will make {{ exposure.new_question_count }} newly eligible question(s) available in anonymous public practice.</p>
+    <p class="portal-alert portal-alert--warning">
+      {{ exposure.shared_paid_count }} question(s) are also attached to paid exams and
+      {{ exposure.shared_passage_count }} passage(s) are shared with paid-exam questions.
+      Newly public questions and passage content may be visible to every visitor.
+    </p>
+    <p>Exam free/published flags also affect access in the signed-in student area.</p>
+    <form method="post" action="{{ url_for('admin.free_practice_exam_flags', exam_id=exam.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="field" value="{{ field }}">
+      <input type="hidden" name="value" value="{{ value }}">
+      <input type="hidden" name="confirm_exposure" value="1">
+      <button class="button button--teas" type="submit">Confirm visibility change</button>
+      <a class="button button--outline" href="{{ url_for('admin.free_practice_content') }}">Cancel</a>
+    </form>
+  </section>
+</div>
+{% endblock %}

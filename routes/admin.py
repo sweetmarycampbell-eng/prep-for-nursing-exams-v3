@@ -3366,3 +3366,8 @@ def announcement_delete(announcement_id):
     db.commit()
     flash("Announcement deleted.", "success")
     return redirect(url_for("admin.announcements_list"))
+
+
+from routes.admin_free_practice import register_routes as _register_free_practice_routes
+
+_register_free_practice_routes(admin, _render_portal, _audit, _as_int)

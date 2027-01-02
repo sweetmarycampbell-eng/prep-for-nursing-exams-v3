@@ -63,8 +63,8 @@ try:
     )
 except ValueError as exc:
     raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT must be a whole number") from exc
-if PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT < 1:
-    raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT must be at least 1")
+if PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT < 0:
+    raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT cannot be negative")
 
 PLAN_CATALOG = {
     "days_30": {"name": "30 Days Access", "amount_minor": 5900, "access_days": 30},
@@ -92,6 +92,27 @@ PUBLIC_FREE_TEST_TIMED_BY_DEFAULT = os.environ.get(
     "PUBLIC_FREE_TEST_TIMED_BY_DEFAULT", "true"
 ).strip().lower() in {"1", "true", "yes", "on"}
 PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS = 48
+PUBLIC_FREE_TEST_ATTEMPT_RETENTION_DAYS = max(
+    1, (PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS + 23) // 24
+)
+PUBLIC_DIAGNOSTIC_LEAD_RETENTION_DAYS = 90
+PUBLIC_FREE_TEST_STATS_RETENTION_DAYS = 365
+PUBLIC_MIN_QUESTIONS_PER_SUBJECT = 5
+PUBLIC_DIAGNOSTIC_CONSENT_TEXT = os.environ.get(
+    "PUBLIC_DIAGNOSTIC_CONSENT_TEXT",
+    "I consent to my email being stored for optional follow-up.",
+)
+PUBLIC_DIAGNOSTIC_CONSENT_TEXT_MAX_LENGTH = 500
+PUBLIC_FREE_PRACTICE_SETTING_RANGES = {
+    "diagnostic_questions_teas7": (1, 100),
+    "diagnostic_questions_hesi_a2": (1, 100),
+    "diagnostic_duration_minutes": (0, 180),
+    "subject_page_sample_limit": (0, 30),
+    "min_questions_per_subject": (1, 100),
+    "attempt_retention_days": (1, 30),
+    "lead_retention_days": (1, 365),
+    "stats_retention_days": (1, 730),
+}
 try:
     REFERRAL_BONUS_DAYS = int(os.environ.get("REFERRAL_BONUS_DAYS", "7"))
 except ValueError as exc:

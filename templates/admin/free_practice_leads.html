@@ -1,0 +1,37 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  <section class="portal-content-card">
+    <div class="admin-section-heading">
+      <div><p class="portal-kicker">Consent records</p><h2>Diagnostic email leads</h2>
+        <p>{{ total }} unexpired lead(s) · current retention is {{ retention_days }} days.</p></div>
+      <div class="admin-quick-actions">
+        <a class="button button--outline" href="{{ url_for('admin.free_practice_leads_export') }}">Export CSV</a>
+      </div>
+    </div>
+    <p class="portal-muted">Capture is currently {{ 'enabled' if capture_enabled else 'disabled' }}. The consent sentence shown is saved with each lead as a historical snapshot.</p>
+    <div class="portal-table-wrap"><table class="portal-table">
+      <thead><tr><th>Email</th><th>Track</th><th>Consented</th><th>Consent text snapshot</th><th></th></tr></thead>
+      <tbody>
+      {% for lead in leads %}
+        <tr>
+          <td>{{ lead.email }}</td><td>{{ lead.track }}</td><td>{{ lead.consented_at or lead.created_at }}</td>
+          <td>{{ lead.consent_text }}</td>
+          <td><form method="post" action="{{ url_for('admin.free_practice_lead_delete', lead_id=lead.id) }}"
+                    data-confirm="Permanently delete this email lead and its consent snapshot?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button--small button--outline" type="submit">Delete lead</button>
+          </form></td>
+        </tr>
+      {% else %}<tr><td colspan="5">No unexpired diagnostic email leads.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <nav class="admin-pagination" aria-label="Lead pages">
+      {% if page > 1 %}<a class="button button--small button--outline" href="{{ url_for('admin.free_practice_leads', page=page-1) }}">Previous</a>{% endif %}
+      <span>Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}<a class="button button--small button--outline" href="{{ url_for('admin.free_practice_leads', page=page+1) }}">Next</a>{% endif %}
+    </nav>
+  </section>
+</div>
+{% endblock %}

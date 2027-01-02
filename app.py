@@ -84,6 +84,9 @@ def create_app(test_config=None):
 
     os.makedirs(os.path.dirname(app.config["DATABASE"]), exist_ok=True)
     init_db(app)
+    from public_free_practice import run_free_practice_cleanup
+    with app.app_context():
+        run_free_practice_cleanup(get_db())
 
     @app.before_request
     def enforce_single_session():

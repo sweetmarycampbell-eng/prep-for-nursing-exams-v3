@@ -1,0 +1,91 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  {% if page_message %}<p class="portal-alert portal-alert--error" role="alert">{{ page_message }}</p>{% endif %}
+  <section class="portal-content-card">
+    <div class="admin-section-heading">
+      <div>
+        <p class="portal-kicker">Anonymous public tests</p>
+        <h2>Free-practice settings</h2>
+        <p>Saved values are read from the database on each request and take effect without a restart.</p>
+      </div>
+    </div>
+    <p class="portal-alert portal-alert--warning">
+      Startup cleanup uses defaults of {{ retention_defaults.attempt_retention_days }} days for detailed attempts,
+      {{ retention_defaults.lead_retention_days }} days for email leads, and
+      {{ retention_defaults.stats_retention_days }} days for anonymous statistics. On first deployment,
+      data older than these defaults is deleted.
+    </p>
+    <form class="portal-form admin-form-grid free-practice-settings-form" method="post"
+          action="{{ url_for('admin.free_practice_settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save">
+      {% for item in settings %}
+      <div class="free-practice-setting">
+        {% if item.type == 'bool' %}
+        <label class="admin-check">
+          <input type="hidden" name="{{ item.key }}" value="0">
+          <input type="checkbox" name="{{ item.key }}" value="1" {% if item.value %}checked{% endif %}>
+          <span>{{ item.label }}</span>
+        </label>
+        {% else %}
+        <label for="setting-{{ item.key }}">{{ item.label }}
+          {% if item.type == 'int' %}
+          <input class="text-input" id="setting-{{ item.key }}" type="number" name="{{ item.key }}"
+                 min="{{ item.minimum }}" max="{{ item.maximum }}" value="{{ item.value }}" required>
+          {% else %}
+          <input class="text-input" id="setting-{{ item.key }}" type="text" name="{{ item.key }}"
+                 maxlength="{{ consent_max_length }}" value="{{ item.value }}" autocomplete="off">
+          {% endif %}
+        </label>
+        {% endif %}
+        <p class="portal-muted">Config default: {{ item.default }}{% if item.saved %} · database override saved{% else %} · using config default{% endif %}</p>
+        {% if item.error %}<p class="form-error" role="alert">{{ item.error }}</p>{% endif %}
+        {% if item.warning %}<p class="portal-alert portal-alert--warning">{{ item.warning }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="admin-form-actions admin-form-wide">
+        <button class="button button--teas" type="submit">Save all settings</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="portal-content-card">
+    <div class="admin-section-heading">
+      <div><h2>Reset individual settings</h2><p>Reset removes the saved database value and resumes using the current config default.</p></div>
+    </div>
+    <div class="portal-table-wrap">
+      <table class="portal-table">
+        <thead><tr><th>Setting</th><th>Current value</th><th>Config default</th><th></th></tr></thead>
+        <tbody>
+        {% for item in settings %}
+          <tr>
+            <th scope="row">{{ item.label }}</th>
+            <td>{{ item.value }}</td>
+            <td>{{ item.default }}</td>
+            <td>
+              <form method="post" action="{{ url_for('admin.free_practice_settings') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reset">
+                <input type="hidden" name="setting_key" value="{{ item.key }}">
+                <button class="button button--small button--outline" type="submit">Reset to default</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="portal-content-card">
+    <div class="admin-section-heading"><div><h2>Retention cleanup</h2><p>Detailed attempts are copied to anonymous statistics before expired attempt rows are deleted.</p></div></div>
+    <form method="post" action="{{ url_for('admin.free_practice_cleanup') }}"
+          data-confirm="Run retention cleanup now? Expired attempts, email leads, and statistics will be permanently deleted.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button--outline" type="submit">Run cleanup now</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+<div class="portal-table-wrap"><table class="portal-table">
+  <thead><tr><th>{{ dimension|title }}</th><th>Started</th><th>Submitted</th><th>Completion</th><th>Average score</th><th>Submitted without score</th></tr></thead>
+  <tbody>
+  {% for item in rows %}
+    <tr>
+      <th scope="row">
+        {% if dimension == 'subject' %}{{ item.key[0] }} · {{ item.key[1] }}
+        {% elif dimension == 'kind' %}{{ item.key|replace('_',' ')|title }}
+        {% elif dimension == 'track' %}{{ 'ATI TEAS 7' if item.key == 'teas7' else 'HESI A2' }}
+        {% else %}{{ item.key }}{% endif %}
+      </th>
+      <td>{{ item.started }}</td><td>{{ item.submitted }}</td>
+      <td>{{ item.completion_pct if item.completion_pct is not none else '—' }}{% if item.completion_pct is not none %}%{% endif %}</td>
+      <td>{{ item.average_score if item.average_score is not none else '—' }}{% if item.average_score is not none %}%{% endif %}</td>
+      <td>{{ item.missing_scores }}</td>
+    </tr>
+  {% else %}<tr><td colspan="6">No records in this dimension for the selected date range.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
