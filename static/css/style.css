@@ -138,6 +138,7 @@
 .pricing-price .currency { font-size: 1.35rem; }
 .price-period { margin-left: 7px; color: var(--muted-slate); font: 500 0.76rem var(--font-body); }
 .pricing-access { margin: 4px 0 0; font-size: 0.84rem; }
+.pricing-card[id] { scroll-margin-top: 90px; }
 .pricing-includes { display: grid; align-content: start; gap: 10px; padding: 24px 0; margin: 0; list-style: none; }
 .pricing-includes li { position: relative; padding-left: 21px; color: var(--muted-slate); font-size: 0.88rem; }
 .pricing-includes li::before { content: "✓"; position: absolute; left: 0; color: var(--teas-hover); font-weight: 700; }
@@ -145,6 +146,8 @@
 .pricing-cta { width: 100%; }
 .pricing-account-actions { display: grid; gap: 12px; }
 .pricing-checkout-note { margin: 8px 0 0; color: var(--muted-slate); font-size: 0.85rem; }
+.pricing-refund-link { margin: 18px 0 0; color: var(--muted-slate); font-size: 0.9rem; }
+.pricing-message { max-width: 60ch; }
 .comparison-table { min-width: 720px; }
 .comparison-table th:not(:first-child), .comparison-table td:not(:first-child) { text-align: center; }
 .comparison-table thead th span { display: inline-block; margin-top: 4px; color: var(--muted-slate); font-size: 0.8rem; font-weight: 500; text-transform: none; }
@@ -252,6 +255,9 @@
   .format-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pricing-grid { gap: 14px; }
   .pricing-card { padding: 20px; }
+}
+@media (max-width: 900px) {
+  .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .nav { position: relative; min-height: 64px; }

@@ -81,6 +81,12 @@ PLAN_CATALOG = {
     "days_90": {"name": "90 Days Access", "amount_minor": 13900, "access_days": 90, "badge": "Best Value"},
 }
 
+# Owner-provided draft copy; set to an empty string to hide the message.
+PRICING_MESSAGE = os.environ.get(
+    "PRICING_MESSAGE",
+    "One-time payment. No subscription and no auto-renewal.",
+).strip()
+
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "")
 PAYSTACK_BASE_URL = os.environ.get("PAYSTACK_BASE_URL", "https://api.paystack.co").rstrip("/")
