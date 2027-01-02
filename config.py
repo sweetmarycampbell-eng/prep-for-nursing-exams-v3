@@ -38,6 +38,24 @@ SITE_CONFIG = {
     "testimonials": [],
 }
 
+# Owner-editable labels and SEO copy for the free-practice front door.
+HOME_FREE_PRACTICE_CTA_LABEL = "Try free practice"
+FREE_PRACTICE_PAGE_TITLE = "Free TEAS 7 & HESI A2 Practice"
+FREE_PRACTICE_PAGE_DESCRIPTION = (
+    "Try published TEAS 7 or HESI A2 no-account practice, browse subject resources, "
+    "or choose account-based free exams."
+)
+FREE_PRACTICE_HERO_COPY = {
+    "available": (
+        "Take published free practice for {tracks} without an account. Choose an "
+        "available subject test, mixed test, or diagnostic, then review your results."
+    ),
+    "unavailable": (
+        "Browse free subject pages and available flashcard previews. Published "
+        "free exams that require an account are listed separately."
+    ),
+}
+
 TRACK_SUBJECT_PRESETS = {
     "teas7": {
         "Reading": (45, 55),
