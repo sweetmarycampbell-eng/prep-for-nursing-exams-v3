@@ -39,7 +39,14 @@ from exam_display import (
 )
 from extensions import limiter
 from grading import grade_question
-from guides import GUIDES, GUIDES_PATH
+from guides import (
+    GUIDE_TRACKS,
+    GUIDES,
+    GUIDES_PATH,
+    guides_for_track,
+    is_published_guide,
+    published_guides,
+)
 from public_free_tests import (
     PUBLIC_TRACKS,
     diagnostic_question_set,
@@ -449,7 +456,8 @@ def teas7():
         faq_items=faq_items,
         free_practice_url=url_for("public.free_practice", track="teas7"),
         pricing_url=url_for("public.pricing", track="teas7"),
-        guides=GUIDES, public_test_catalog=public_test_catalog("teas7"),
+        guides=guides_for_track("teas7"),
+        public_test_catalog=public_test_catalog("teas7"),
         plans=PLAN_CATALOG,
         plan_prices=_plan_display_prices(),
         plan_track="teas7",
@@ -544,7 +552,7 @@ def hesi_a2():
             else url_for("public.free_practice", track="hesi_a2")
         ),
         pricing_url=url_for("public.pricing", track="hesi_a2"),
-        guides=GUIDES,
+        guides=guides_for_track("hesi_a2"),
         plans=PLAN_CATALOG,
         plan_prices=_plan_display_prices(),
         plan_track="hesi_a2",
@@ -1584,10 +1592,19 @@ def _render_subject_page(page):
         ),
         None,
     )
+    guide_catalog = published_guides()
+    related_guide_slugs = list(page["guide_slugs"])
+    for guide_slug, guide in guide_catalog.items():
+        if any(
+            relation.get("track") == page["track"]
+            and relation.get("subject") == page["subject"]
+            for relation in guide.get("related_subjects", ())
+        ):
+            related_guide_slugs.append(guide_slug)
     related_guides = [
-        (slug, GUIDES[slug])
-        for slug in page["guide_slugs"]
-        if slug in GUIDES
+        (slug, guide_catalog[slug])
+        for slug in dict.fromkeys(related_guide_slugs)
+        if slug in guide_catalog
     ]
     return render_template(
         "public/sample_questions.html",
@@ -1912,7 +1929,14 @@ def breadcrumb_schema(crumbs):
 @public.get(GUIDES_PATH)
 def guides_index():
     title = "TEAS 7 & HESI A2 Study Guides | PrepForNursingExams"
-    description = "Plain-language guides for nursing applicants: TEAS 7 score requirements, how to study for the TEAS 7, and how the TEAS compares with the HESI A2."
+    description = "Study guides for TEAS 7 and HESI A2 scores, study plans, subject topics, and exam comparisons."
+    selected_track = request.args.get("track", "")
+    if selected_track not in GUIDE_TRACKS:
+        selected_track = ""
+    all_guides = published_guides()
+    visible_guides = (
+        guides_for_track(selected_track) if selected_track else all_guides
+    )
     crumbs = [("Home", "/"), ("Study Guides", GUIDES_PATH)]
     schema = [
         {
@@ -1923,23 +1947,35 @@ def guides_index():
             "url": _absolute(GUIDES_PATH),
             "hasPart": [
                 {"@type": "Article", "headline": guide["heading"], "url": _absolute(GUIDES_PATH + "/" + slug)}
-                for slug, guide in GUIDES.items()
+                for slug, guide in visible_guides.items()
             ],
         },
         breadcrumb_schema(crumbs),
     ]
     meta = page_meta(title, description, GUIDES_PATH, schema)
-    return render_template("public/guides/index.html", guides=GUIDES, crumbs=crumbs, sample_pages=SAMPLE_PAGES, **meta)
+    return render_template(
+        "public/guides/index.html",
+        guides=visible_guides,
+        selected_track=selected_track,
+        crumbs=crumbs,
+        sample_pages=SAMPLE_PAGES,
+        **meta
+    )
 
 
 @public.get(GUIDES_PATH + "/<slug>")
 def guide(slug):
     article = GUIDES.get(slug)
-    if article is None:
+    if article is None or not is_published_guide(article):
         abort(404)
     path = GUIDES_PATH + "/" + slug
     crumbs = [("Home", "/"), ("Study Guides", GUIDES_PATH), (article["short_title"], path)]
     organization = {"@type": "Organization", "name": SITE_CONFIG["brand_name"], "url": SITE_CONFIG["canonical_base_url"]}
+    article_tracks = article.get("tracks", GUIDE_TRACKS)
+    related_guides = {}
+    for track in article_tracks:
+        related_guides.update(guides_for_track(track))
+    related_guides.pop(slug, None)
     schema = [
         {
             "@context": "https://schema.org",
@@ -1952,13 +1988,71 @@ def guide(slug):
             "publisher": dict(organization, logo={"@type": "ImageObject", "url": _absolute("/static/img/logo-mark.png")}),
             "image": _absolute("/static/img/og-share.png"),
             "mainEntityOfPage": {"@type": "WebPage", "@id": _absolute(path)},
+            **(
+                {"reviewedBy": {"@type": "Person", "name": article["reviewer"]}}
+                if article.get("reviewer")
+                else {}
+            ),
         },
         breadcrumb_schema(crumbs),
     ]
     meta = page_meta(article["title"], article["description"], path, schema)
+    subject_pages = {
+        (page["track"], page["subject"]): page
+        for pages in SUBJECT_PAGE_REGISTRY.values()
+        for page in pages
+    }
+    related_subject_links = []
+    for relation in article.get("related_subjects", ()):
+        page = subject_pages.get((relation.get("track"), relation.get("subject")))
+        if page:
+            related_subject_links.append({
+                "label": relation.get("label", "{} practice questions".format(page["subject"])),
+                "url": page["path"],
+            })
+    catalogs = public_test_catalog()
+    related_test_links = []
+    for relation in article.get("related_free_tests", ()):
+        catalog = catalogs.get(relation.get("track"))
+        if not catalog:
+            continue
+        kind = relation.get("kind")
+        if kind in ("diagnostic", "mixed"):
+            related_test_links.append({
+                "label": relation.get(
+                    "label",
+                    "Free {} {}".format(catalog["track_label"], kind),
+                ),
+                "url": catalog["diagnostic_url"] if kind == "diagnostic" else catalog["mixed_url"],
+            })
+        elif kind == "subject":
+            test_subject = next(
+                (
+                    subject for subject in catalog["subjects"]
+                    if subject["subject"] == relation.get("subject")
+                ),
+                None,
+            )
+            if test_subject:
+                related_test_links.append({
+                    "label": relation.get(
+                        "label",
+                        "Free {} {} test".format(
+                            catalog["track_label"], test_subject["subject"]
+                        ),
+                    ),
+                    "url": test_subject["url"],
+                })
     return render_template(
-        "public/guides/{}.html".format(slug), slug=slug, guide=article, guides=GUIDES,
-        crumbs=crumbs, sample_pages=SAMPLE_PAGES, **meta,
+        "public/guides/{}.html".format(article.get("template", slug)),
+        slug=slug,
+        guide=article,
+        guides=related_guides,
+        related_subject_links=related_subject_links,
+        related_test_links=related_test_links,
+        crumbs=crumbs,
+        sample_pages=SAMPLE_PAGES,
+        **meta
     )
 
 
@@ -2117,7 +2211,8 @@ def sitemap():
         "/refund-policy", "/copyright",
     ]
     paths += [SAMPLE_PATH_PREFIX + slug for slug in SAMPLE_PAGES]
-    paths += [GUIDES_PATH] + [GUIDES_PATH + "/" + slug for slug in GUIDES]
+    guide_catalog = published_guides()
+    paths += [GUIDES_PATH] + [GUIDES_PATH + "/" + slug for slug in guide_catalog]
     for catalog in public_test_catalog().values():
         paths.extend((catalog["mixed_url"], catalog["diagnostic_url"]))
         paths.extend(subject["url"] for subject in catalog["subjects"])
@@ -2139,6 +2234,11 @@ def sitemap():
         for page in all_subject_pages
         if page["updated_iso"]
     }
+    lastmods.update({
+        GUIDES_PATH + "/" + slug: guide["modified"]
+        for slug, guide in guide_catalog.items()
+        if guide.get("modified")
+    })
     base = SITE_CONFIG["canonical_base_url"].rstrip("/")
     body = render_template(
         "public/sitemap.xml", paths=paths, base=base, lastmods=lastmods

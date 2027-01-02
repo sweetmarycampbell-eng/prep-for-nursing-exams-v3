@@ -8,6 +8,12 @@
 </div></section>
 <section class="section container sample-links-section" aria-labelledby="guides-title">
   <div class="section-heading"><h2 id="guides-title">Browse the guides</h2></div>
+  <nav class="track-picker-inline" aria-label="Filter guides by exam">
+    <span>Show:</span>
+    <a href="{{ url_for('public.guides_index') }}"{% if not selected_track %} aria-current="page"{% endif %}>All guides</a>
+    <a href="{{ url_for('public.guides_index', track='teas7') }}"{% if selected_track == 'teas7' %} aria-current="page"{% endif %}>TEAS 7</a>
+    <a href="{{ url_for('public.guides_index', track='hesi_a2') }}"{% if selected_track == 'hesi_a2' %} aria-current="page"{% endif %}>HESI A2</a>
+  </nav>
   {% include "public/guides/_guide_links.html" %}
 </section>
 <section class="section container sample-links-section" aria-labelledby="sample-links-title">

@@ -1,6 +1,7 @@
-"""Metadata for the public study guides. Article text lives in templates/public/guides/."""
+"""Guide metadata; publish a guide with an ISO date and a slug-named template."""
 
 GUIDES_PATH = "/guides"
+GUIDE_TRACKS = ("teas7", "hesi_a2")
 
 GUIDES = {
     "teas-7-score-requirements": {
@@ -248,3 +249,214 @@ GUIDES = {
         ]
     }
 }
+
+GUIDE_RELATIONS = {
+    "teas-7-score-requirements": {
+        "tracks": ("teas7",),
+        "related_subjects": (
+            {"track": "teas7", "subject": "Mathematics"},
+            {"track": "teas7", "subject": "Science"},
+        ),
+        "related_free_tests": (
+            {"track": "teas7", "kind": "diagnostic"},
+            {"track": "teas7", "kind": "subject", "subject": "Mathematics"},
+        ),
+    },
+    "how-to-study-for-the-teas-7": {
+        "tracks": ("teas7",),
+        "related_subjects": (
+            {"track": "teas7", "subject": "Reading"},
+            {"track": "teas7", "subject": "Mathematics"},
+            {"track": "teas7", "subject": "Science"},
+            {"track": "teas7", "subject": "English"},
+        ),
+        "related_free_tests": (
+            {"track": "teas7", "kind": "diagnostic"},
+            {"track": "teas7", "kind": "mixed"},
+            {"track": "teas7", "kind": "subject", "subject": "Mathematics"},
+        ),
+    },
+    "teas-vs-hesi-a2": {
+        "tracks": GUIDE_TRACKS,
+        "related_subjects": (
+            {"track": "teas7", "subject": "Mathematics"},
+            {"track": "hesi_a2", "subject": "Mathematics"},
+        ),
+        "related_free_tests": (
+            {"track": "teas7", "kind": "diagnostic"},
+            {"track": "hesi_a2", "kind": "diagnostic"},
+            {"track": "hesi_a2", "kind": "subject", "subject": "Reading"},
+        ),
+    },
+}
+
+for _slug, _relations in GUIDE_RELATIONS.items():
+    GUIDES[_slug].update(_relations)
+    GUIDES[_slug].setdefault("reviewer", "")
+
+GUIDES.update({
+    "hesi-a2-study-guide": {
+        "title": "HESI A2 Study Guide: Plan Your Preparation",
+        "short_title": "HESI A2 Study Guide",
+        "heading": "HESI A2 Study Guide",
+        "description": "Outline for a HESI A2 study guide covering requirements, sections, practice, and preparation.",
+        "kicker": "Study guide",
+        "summary": "A draft outline for planning HESI A2 preparation around your program's requirements.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["requirements", "Start with your program's requirements"],
+            ["subjects", "Plan for the subjects you need"],
+            ["study-plan", "Build a study plan"],
+            ["practice", "Practice and review"],
+            ["test-day", "Prepare for test day"],
+        ],
+        "sources": [],
+        "tracks": ("hesi_a2",),
+        "related_subjects": (),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+    "hesi-a2-scores": {
+        "title": "HESI A2 Scores: Understand Your Results",
+        "short_title": "HESI A2 Scores",
+        "heading": "HESI A2 Scores: Understand Your Results",
+        "description": "Outline for a HESI A2 scores guide covering score reports, program requirements, and retakes.",
+        "kicker": "Scores",
+        "summary": "A draft outline for understanding HESI A2 score reports and program requirements.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["score-report", "What appears on a HESI A2 score report?"],
+            ["requirements", "What score does your program require?"],
+            ["section-scores", "How programs use section scores"],
+            ["retakes", "Retakes and score validity"],
+            ["questions", "Questions to ask your program"],
+        ],
+        "sources": [],
+        "tracks": ("hesi_a2",),
+        "related_subjects": (),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+    "teas-7-math-topics": {
+        "title": "TEAS 7 Math Topics: What to Study",
+        "short_title": "TEAS 7 Math Topics",
+        "heading": "TEAS 7 Math Topics: What to Study",
+        "description": "Outline for a TEAS 7 math guide covering the exam blueprint and major math topic areas.",
+        "kicker": "Math",
+        "summary": "A draft outline of TEAS 7 math topics and how to organize your review.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["math-blueprint", "The TEAS 7 Math blueprint"],
+            ["numbers-algebra", "Numbers and algebra"],
+            ["measurement-data", "Measurement and data"],
+            ["practice", "Practice and review"],
+        ],
+        "sources": [],
+        "tracks": ("teas7",),
+        "related_subjects": ({"track": "teas7", "subject": "Mathematics"},),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+    "hesi-a2-six-week-study-plan": {
+        "title": "HESI A2 Six-Week Study Plan",
+        "short_title": "HESI A2 Six-Week Study Plan",
+        "heading": "HESI A2 Six-Week Study Plan",
+        "description": "Outline for a six-week HESI A2 study plan that can be tailored to assigned subjects.",
+        "kicker": "Study plan",
+        "summary": "A draft six-week study-plan outline designed around the HESI A2 subjects your program assigns.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["week-one", "Week 1: Requirements and baseline"],
+            ["week-two", "Week 2: First priority subject"],
+            ["week-three", "Week 3: Second priority subject"],
+            ["week-four", "Week 4: Continue targeted review"],
+            ["week-five", "Week 5: Mixed practice and review"],
+            ["week-six", "Week 6: Final review"],
+        ],
+        "sources": [],
+        "tracks": ("hesi_a2",),
+        "related_subjects": (),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+    "teas-prep-comparison": {
+        "title": "Comparing TEAS 7 Prep Options",
+        "short_title": "Comparing TEAS 7 Prep Options",
+        "heading": "Comparing TEAS 7 Prep Options",
+        "description": "Structure for a sourced comparison of TEAS 7 preparation options.",
+        "kicker": "Comparison",
+        "summary": "An unpublished structure for a factual, source-backed comparison.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["comparison-method", "How options will be compared"],
+            ["exam-coverage", "Exam and subject coverage"],
+            ["practice-formats", "Practice formats and explanations"],
+            ["access-pricing", "Access and pricing"],
+            ["sources", "Sources and verification date"],
+        ],
+        "sources": [],
+        "tracks": ("teas7",),
+        "related_subjects": (),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+    "hesi-prep-comparison": {
+        "title": "Comparing HESI A2 Prep Options",
+        "short_title": "Comparing HESI A2 Prep Options",
+        "heading": "Comparing HESI A2 Prep Options",
+        "description": "Structure for a sourced comparison of HESI A2 preparation options.",
+        "kicker": "Comparison",
+        "summary": "An unpublished structure for a factual, source-backed comparison.",
+        "intro": "",
+        "published": False,
+        "modified": "",
+        "updated_label": "",
+        "sections": [
+            ["comparison-method", "How options will be compared"],
+            ["subject-coverage", "HESI A2 subject coverage"],
+            ["practice-formats", "Practice formats and explanations"],
+            ["access-pricing", "Access and pricing"],
+            ["sources", "Sources and verification date"],
+        ],
+        "sources": [],
+        "tracks": ("hesi_a2",),
+        "related_subjects": (),
+        "related_free_tests": (),
+        "reviewer": "",
+    },
+})
+
+
+def is_published_guide(guide):
+    return isinstance(guide.get("published"), str) and bool(guide["published"])
+
+
+def published_guides():
+    return {
+        slug: guide
+        for slug, guide in GUIDES.items()
+        if is_published_guide(guide)
+    }
+
+
+def guides_for_track(track):
+    return {
+        slug: guide
+        for slug, guide in published_guides().items()
+        if track in guide.get("tracks", GUIDE_TRACKS)
+    }
