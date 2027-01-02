@@ -375,10 +375,34 @@ html[data-font-scale="lg"] { --portal-scale: 1.08; }
 .portal-content-card :is(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--track-accent); outline-offset: 2px; }
 .portal-content-card button:disabled { cursor: not-allowed; opacity: 0.55; }
 
+.admin-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.admin-free-practice-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-free-practice-tabs .button { min-height: 44px; }
+.free-practice-settings-form { gap: 14px; }
+.free-practice-setting { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px; border: 1px solid var(--portal-border); border-radius: 10px; background: var(--portal-canvas); color: var(--portal-ink); }
+.free-practice-setting > label:not(.admin-check) { display: grid; gap: 8px; font-weight: 650; }
+.free-practice-setting .text-input { width: 100%; }
+.free-practice-setting p { margin: 0; }
+.free-practice-status-actions { display: grid; gap: 8px; min-width: 210px; }
+.free-practice-status-actions form { display: grid !important; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 6px; }
+.free-practice-status-actions .text-input { min-width: 0; min-height: 44px; }
+.portal-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 9px; border: 1px solid var(--portal-border); border-radius: 999px; background: var(--portal-canvas); color: var(--portal-muted); font-size: 0.78rem; font-weight: 650; }
+.admin-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; color: var(--portal-muted); }
+.admin-pagination .button { min-height: 44px; }
+.admin-data-section .portal-table { min-width: 570px; }
+.admin-page .portal-table { min-width: 600px; }
+.admin-page .portal-table td, .admin-page .portal-table th { vertical-align: top; }
+.admin-page .portal-table td form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-page .portal-alert { margin-block: 12px; }
+.admin-page code { overflow-wrap: anywhere; }
+
 @media (min-width: 900px) {
   .admin-resource-columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
+  .admin-free-practice-tabs .button { flex: 1 1 auto; }
+  .free-practice-status-actions { min-width: 240px; }
+  .admin-pagination { justify-content: flex-start; }
   .admin-section-heading { flex-direction: column; }
   .admin-quick-actions { width: 100%; }
   .admin-quick-actions > .button { flex: 1 1 160px; }

@@ -137,7 +137,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="attempt_token" value="{{ token }}">
       <label>Email address<input class="text-input" type="email" name="email" maxlength="254" autocomplete="email" required></label>
-      <label class="public-test-consent"><input type="checkbox" name="consent" value="1" required><span>I consent to my email being stored for optional follow-up.</span></label>
+      <label class="public-test-consent"><input type="checkbox" name="consent" value="1" required><span>{{ email_consent_text }}</span></label>
       <button class="button button--outline" type="submit">Share email with consent</button>
     </form>
     {% endif %}

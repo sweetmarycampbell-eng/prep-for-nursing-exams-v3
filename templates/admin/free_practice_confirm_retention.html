@@ -1,0 +1,38 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  <section class="portal-content-card">
+    <p class="portal-kicker">Confirmation required</p>
+    <h2>Shorter retention will permanently delete older records</h2>
+    <p>The new retention periods would delete these records currently in the database. Expired records are never shown or exported.</p>
+    <ul>
+      <li>Detailed free-test attempts: {{ counts.attempts }}</li>
+      <li>Diagnostic email leads: {{ counts.leads }}</li>
+      <li>Anonymous statistics: {{ counts.statistics }}</li>
+    </ul>
+    {% if reset_key %}
+    <form method="post" action="{{ url_for('admin.free_practice_settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="reset">
+      <input type="hidden" name="setting_key" value="{{ reset_key }}">
+      <input type="hidden" name="confirm_retention" value="1">
+      <button class="button button--teas" type="submit">Confirm reset and cleanup</button>
+      <a class="button button--outline" href="{{ url_for('admin.free_practice_settings') }}">Cancel</a>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('admin.free_practice_settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="save">
+      <input type="hidden" name="confirm_retention" value="1">
+      {% for definition in setting_definitions %}
+        {% set value = confirm_values[definition.key] %}
+        <input type="hidden" name="{{ definition.key }}" value="{{ '1' if definition.type == 'bool' and value else '0' if definition.type == 'bool' else value }}">
+      {% endfor %}
+      <button class="button button--teas" type="submit">Confirm settings and cleanup</button>
+      <a class="button button--outline" href="{{ url_for('admin.free_practice_settings') }}">Cancel</a>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

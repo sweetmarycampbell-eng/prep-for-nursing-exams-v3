@@ -55,6 +55,7 @@
       {% if current_user.role == 'admin' %}
         <a href="{{ url_for('admin.admin_dashboard') }}" {% if request.path == '/admin' %}aria-current="page"{% endif %}>Admin overview</a>
         <a href="{{ url_for('admin.analytics_dashboard') }}" {% if request.path.startswith('/admin/analytics') %}aria-current="page"{% endif %}>Analytics</a>
+        <a href="{{ url_for('admin.free_practice') }}" {% if request.path.startswith('/admin/free-practice') %}aria-current="page"{% endif %}>Free practice</a>
         <a href="{{ url_for('admin.revenue_dashboard') }}" {% if request.path.startswith('/admin/revenue') %}aria-current="page"{% endif %}>Revenue &amp; Funnel</a>
         <a href="{{ url_for('admin.exams_list') }}" {% if request.path.startswith('/admin/exams') %}aria-current="page"{% endif %}>Exams &amp; blueprints</a>
         <a href="{{ url_for('admin.questions_list') }}" {% if request.path.startswith('/admin/questions') %}aria-current="page"{% endif %}>Question bank</a>

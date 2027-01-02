@@ -24,6 +24,12 @@ import question_images
 from config import PLAN_CATALOG, SITE_CONFIG
 from db import get_db, utcnow
 from exam_redirects import exam_entry_links, signed_in_track
+from public_free_practice import (
+    get_public_setting,
+    record_started_stat,
+    record_submitted_stat,
+    run_free_practice_cleanup,
+)
 from exam_display import (
     TRACK_LABELS,
     format_answer,
@@ -265,7 +271,7 @@ def _test_title(track, test_kind, subject=None):
 
 def _test_duration(questions, test_kind):
     if test_kind == "diagnostic":
-        return max(0, int(current_app.config["PUBLIC_DIAGNOSTIC_DURATION_MINUTES"]))
+        return max(0, int(get_public_setting(get_db(), "diagnostic_duration_minutes")))
     exam_durations = {
         question["exam_id"]: question["duration_minutes"]
         for question in questions
@@ -315,10 +321,15 @@ def _render_test_landing(track_slug, test_kind, requested_subject_slug=None):
     selected_subjects = [item["subject"] for item in subjects]
     available_questions = load_public_questions(get_db(), track, selected_subjects)
     if test_kind == "diagnostic":
+        diagnostic_setting = (
+            "diagnostic_questions_teas7"
+            if track == "teas7"
+            else "diagnostic_questions_hesi_a2"
+        )
         available_questions = diagnostic_question_set(
             available_questions,
             selected_subjects,
-            max(1, int(current_app.config["PUBLIC_DIAGNOSTIC_QUESTION_COUNT"])),
+            int(get_public_setting(get_db(), diagnostic_setting)),
         )
     question_count = len(available_questions)
     duration_minutes = _test_duration(available_questions, test_kind)
@@ -333,7 +344,7 @@ def _render_test_landing(track_slug, test_kind, requested_subject_slug=None):
         subjects=subjects,
         question_count=question_count,
         duration_minutes=duration_minutes,
-        timed_by_default=current_app.config["PUBLIC_FREE_TEST_TIMED_BY_DEFAULT"],
+        timed_by_default=get_public_setting(get_db(), "timed_by_default"),
         hotspot_excluded=True,
         **meta,
     )
@@ -447,8 +458,8 @@ def _load_public_attempt(token):
     ).fetchone()
     if not attempt:
         abort(404)
-    ttl_hours = max(1, int(current_app.config["PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS"]))
-    cutoff = (datetime.now(timezone.utc) - timedelta(hours=ttl_hours)).isoformat()
+    retention_days = int(get_public_setting(get_db(), "attempt_retention_days"))
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).isoformat()
     if attempt["created_at"] < cutoff:
         abort(404)
     return attempt
@@ -624,7 +635,9 @@ def start_free_test():
     test_kind = request.form.get("test_kind", "")
     if not track or test_kind not in {"subject", "mixed", "diagnostic"}:
         abort(400)
-    catalog = public_subject_catalog(get_db(), track).get(track, [])
+    db = get_db()
+    run_free_practice_cleanup(db)
+    catalog = public_subject_catalog(db, track).get(track, [])
     if not catalog:
         abort(404)
 
@@ -651,9 +664,14 @@ def start_free_test():
     else:
         selected_subjects = [item["subject"] for item in catalog]
 
-    questions = load_public_questions(get_db(), track, selected_subjects)
+    questions = load_public_questions(db, track, selected_subjects)
     if test_kind == "diagnostic":
-        count = max(1, int(current_app.config["PUBLIC_DIAGNOSTIC_QUESTION_COUNT"]))
+        setting_key = (
+            "diagnostic_questions_teas7"
+            if track == "teas7"
+            else "diagnostic_questions_hesi_a2"
+        )
+        count = int(get_public_setting(db, setting_key))
         questions = diagnostic_question_set(questions, selected_subjects, count)
     if not questions:
         abort(404)
@@ -665,23 +683,22 @@ def start_free_test():
     deadline = started + timedelta(minutes=duration) if timed else None
     token = secrets.token_urlsafe(32)
     now = started.isoformat()
-    ttl_hours = max(1, int(current_app.config["PUBLIC_FREE_TEST_ATTEMPT_TTL_HOURS"]))
-    cutoff = (started - timedelta(hours=ttl_hours)).isoformat()
-    db = get_db()
-    db.execute("DELETE FROM public_free_test_attempts WHERE created_at<?", (cutoff,))
+    token_hash = _attempt_token_hash(token)
+    db.execute("BEGIN IMMEDIATE")
     db.execute(
         """INSERT INTO public_free_test_attempts
            (token_hash,track,test_kind,subject,subjects_json,question_ids_json,exam_ids_json,
             duration_minutes,started_at,deadline_at,status,created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,'in_progress',?)""",
         (
-            _attempt_token_hash(token), track, test_kind, subject,
+            token_hash, track, test_kind, subject,
             json.dumps(selected_subjects, ensure_ascii=False),
             json.dumps([question["id"] for question in questions]),
             json.dumps(exam_ids),
             duration if timed else None, now, deadline.isoformat() if deadline else None, now,
         ),
     )
+    record_started_stat(db, token_hash, track, test_kind, questions, now)
     db.commit()
     tokens = session.get("public_free_test_tokens", [])
     tokens = [value for value in tokens if isinstance(value, str)]
@@ -709,21 +726,11 @@ def submit_free_test():
     if attempt["status"] == "submitted":
         session["public_free_test_result_token"] = token
         return redirect(url_for("public.free_test_results"))
-    questions = _attempt_questions(attempt)
-    if not questions:
-        abort(404)
     deadline = datetime.fromisoformat(attempt["deadline_at"]) if attempt["deadline_at"] else None
-    submitted_answers = None
-    if not deadline or datetime.now(timezone.utc) < deadline:
-        submitted_answers = {}
-        for question in questions:
-            answer = _answer_from_form(question)
-            if answer is not None:
-                submitted_answers[str(question["id"])] = answer
     db = get_db()
     db.execute("BEGIN IMMEDIATE")
     latest = db.execute(
-        "SELECT status,answers_json FROM public_free_test_attempts WHERE token_hash=?",
+        "SELECT * FROM public_free_test_attempts WHERE token_hash=?",
         (_attempt_token_hash(token),),
     ).fetchone()
     if not latest:
@@ -735,18 +742,29 @@ def submit_free_test():
         return redirect(url_for("public.free_test_results"))
     now_dt = datetime.now(timezone.utc)
     timed_out = bool(deadline and now_dt >= deadline)
-    answers = (
-        _decoded(latest["answers_json"], {})
-        if timed_out or submitted_answers is None
-        else submitted_answers
-    )
+    questions = _attempt_questions(latest)
+    if not questions:
+        db.rollback()
+        abort(404)
+    answers = _decoded(latest["answers_json"], {}) if timed_out else {}
+    if not timed_out:
+        for question in questions:
+            answer = _answer_from_form(question)
+            if answer is not None:
+                answers[str(question["id"])] = answer
     now = now_dt.isoformat()
+    scored_attempt = dict(latest)
+    scored_attempt["answers_json"] = json.dumps(answers, ensure_ascii=False)
+    scored_attempt["submitted_at"] = now
+    score = _build_public_result(scored_attempt, questions)
+    score_pct = score["percent"] if score["total"] else None
     db.execute(
         """UPDATE public_free_test_attempts
-           SET answers_json=?,status='submitted',submitted_at=?
+           SET answers_json=?,status='submitted',submitted_at=?,score_pct=?
            WHERE token_hash=? AND status='in_progress'""",
-        (json.dumps(answers, ensure_ascii=False), now, _attempt_token_hash(token)),
+        (json.dumps(answers, ensure_ascii=False), now, score_pct, _attempt_token_hash(token)),
     )
+    record_submitted_stat(db, _attempt_token_hash(token), now, score_pct)
     db.commit()
     session["public_free_test_result_token"] = token
     return redirect(url_for("public.free_test_results"))
@@ -871,7 +889,11 @@ def _render_public_results(attempt, token, email_saved=False):
         result=result,
         subject_urls=subject_urls,
         lowest_subject=lowest_subject,
-        email_capture_enabled=current_app.config["PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED"],
+        email_capture_enabled=(
+            get_public_setting(get_db(), "email_capture_enabled")
+            and bool(get_public_setting(get_db(), "consent_text").strip())
+        ),
+        email_consent_text=get_public_setting(get_db(), "consent_text"),
         email_saved=email_saved,
         **meta,
     )
@@ -893,7 +915,10 @@ def free_test_results():
 @public.post("/free-practice/diagnostic/email")
 @limiter.limit("5 per hour", methods=["POST"])
 def save_diagnostic_email():
-    if not current_app.config["PUBLIC_DIAGNOSTIC_EMAIL_CAPTURE_ENABLED"]:
+    if not get_public_setting(get_db(), "email_capture_enabled"):
+        abort(404)
+    consent_text = get_public_setting(get_db(), "consent_text").strip()
+    if not consent_text:
         abort(404)
     token = request.form.get("attempt_token", "")
     attempt = _load_public_attempt(token)
@@ -909,9 +934,10 @@ def save_diagnostic_email():
         abort(400)
     now = utcnow()
     get_db().execute(
-        """INSERT INTO public_diagnostic_leads (email,track,consented_at,created_at)
-           VALUES (?,?,?,?)""",
-        (email, attempt["track"], now, now),
+        """INSERT INTO public_diagnostic_leads
+           (email,track,consented_at,created_at,consent_text)
+           VALUES (?,?,?,?,?)""",
+        (email, attempt["track"], now, now, consent_text),
     )
     get_db().commit()
     session["public_diagnostic_email_saved"] = _attempt_token_hash(token)
@@ -925,6 +951,9 @@ def _serve_public_question_image(question_id, filename, passage=False):
         """SELECT q.image_path,q.image_alt,q.question_type,p.image_path AS passage_image_path
            FROM questions q LEFT JOIN passages p ON p.id=q.passage_id
            WHERE q.id=? AND q.qa_status='published' AND q.question_type!='hotspot'
+             AND NOT EXISTS (
+               SELECT 1 FROM public_free_practice_exclusions x WHERE x.question_id=q.id
+             )
              AND EXISTS (
                SELECT 1 FROM exam_questions eq
                JOIN exams e ON e.id=eq.exam_id
@@ -1077,7 +1106,7 @@ def subject_faq_schema(faqs):
 
 def _render_subject_page(page):
     db = get_db()
-    limit = current_app.config["PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT"]
+    limit = int(get_public_setting(db, "subject_page_sample_limit"))
     sample_page = SAMPLE_PAGES.get(page["slug"]) if page["track"] == "teas7" else None
     display_subject = sample_page["subject"] if sample_page else page["subject"]
     if sample_page:

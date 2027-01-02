@@ -1,0 +1,6 @@
+<nav class="admin-free-practice-tabs" aria-label="Free practice management">
+  <a class="button button--small {{ 'button--teas' if active_tab == 'settings' else 'button--outline' }}" href="{{ url_for('admin.free_practice_settings') }}">Settings</a>
+  <a class="button button--small {{ 'button--teas' if active_tab == 'content' else 'button--outline' }}" href="{{ url_for('admin.free_practice_content') }}">Content</a>
+  <a class="button button--small {{ 'button--teas' if active_tab == 'statistics' else 'button--outline' }}" href="{{ url_for('admin.free_practice_statistics') }}">Statistics</a>
+  <a class="button button--small {{ 'button--teas' if active_tab == 'leads' else 'button--outline' }}" href="{{ url_for('admin.free_practice_leads') }}">Email leads</a>
+</nav>

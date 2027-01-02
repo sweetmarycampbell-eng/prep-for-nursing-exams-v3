@@ -1,0 +1,52 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="admin-page">
+  {% include "admin/_free_practice_tabs.html" %}
+  <section class="portal-content-card">
+    <div class="admin-section-heading">
+      <div>
+        <p class="portal-kicker">Question eligibility</p>
+        <h2>{{ exam.title }}</h2>
+        <p>{{ exam.track }} · {{ exam.subject or 'All subjects' }} · {{ total }} attached question(s)</p>
+      </div>
+      <a class="button button--outline" href="{{ url_for('admin.free_practice_content') }}">Back to content</a>
+    </div>
+    <p>Eligibility is computed from publication status, supported question type, track match, free and published exam links, and administrative exclusions.</p>
+    <div class="portal-table-wrap">
+      <table class="portal-table">
+        <thead><tr><th>Question</th><th>Subject / type</th><th>QA status</th><th>Public eligibility</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for question in questions %}
+          <tr>
+            <td><strong>#{{ question.id }}</strong> · {{ question.preview|truncate(180) }}</td>
+            <td>{{ question.subject }}<small>{{ question.question_type }}</small></td>
+            <td>{{ question.qa_status }}</td>
+            <td>{% if question.is_public %}<span class="portal-pill">Eligible</span>{% else %}{{ question.reason }}{% endif %}</td>
+            <td>
+              {% if question.is_public or question.can_include %}
+              <form method="post" action="{{ url_for('admin.free_practice_question_exclusion', question_id=question.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_to" value="{{ request.path }}?page={{ page }}">
+                {% if question.excluded %}
+                  <input type="hidden" name="action" value="include">
+                  <button class="button button--small button--outline" type="submit">Include again</button>
+                {% else %}
+                  <input type="hidden" name="action" value="exclude">
+                  <button class="button button--small button--outline" type="submit">Exclude from public tests</button>
+                {% endif %}
+              </form>
+              {% else %}<span class="portal-muted">Not eligible to include</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}<tr><td colspan="5">This exam has no attached questions.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="admin-pagination" aria-label="Question pages">
+      {% if page > 1 %}<a class="button button--small button--outline" href="{{ url_for('admin.free_practice_exam_questions', exam_id=exam.id, page=page-1) }}">Previous</a>{% endif %}
+      <span>Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}<a class="button button--small button--outline" href="{{ url_for('admin.free_practice_exam_questions', exam_id=exam.id, page=page+1) }}">Next</a>{% endif %}
+    </nav>
+  </section>
+</div>
+{% endblock %}

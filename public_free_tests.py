@@ -32,6 +32,9 @@ def public_subject_catalog(db, track=None):
             WHERE e.is_free=1 AND e.is_published=1
               AND q.track=e.track AND q.qa_status='published'
               AND q.question_type IN ({placeholders})
+              AND NOT EXISTS (
+                SELECT 1 FROM public_free_practice_exclusions x WHERE x.question_id=q.id
+              )
               {track_clause}
             GROUP BY e.track,q.subject
             ORDER BY e.track,q.subject COLLATE NOCASE""",
@@ -82,6 +85,9 @@ def load_public_questions(db, track, subjects=None):
             WHERE e.track=? AND e.is_free=1 AND e.is_published=1
               AND q.track=e.track AND q.qa_status='published'
               AND q.question_type IN ({placeholders})
+              AND NOT EXISTS (
+                SELECT 1 FROM public_free_practice_exclusions x WHERE x.question_id=q.id
+              )
               {subject_clause}
             ORDER BY e.ladder_order,e.id,COALESCE(s.section_order,1),eq.question_order,eq.id""",
         params,

@@ -16,6 +16,8 @@ TABLES = {
     "question_flags", "support_messages", "payments", "announcements",
     "flashcards", "study_resources", "password_reset_tokens", "referrals",
     "student_reviews", "public_free_test_attempts", "public_diagnostic_leads",
+    "public_free_practice_settings", "public_free_practice_exclusions",
+    "public_free_test_statistics", "public_free_practice_maintenance",
 }
 
 
@@ -27,7 +29,7 @@ def test_schema_tables_wal_foreign_keys(app):
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
     )}
     assert TABLES <= names
-    assert len(TABLES) == 21
+    assert len(TABLES) == 25
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 0
     conn.execute("PRAGMA foreign_keys=ON")
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1

@@ -304,6 +304,14 @@ def register():
                                VALUES (?, ?, 'pending', ?)""",
                             (referrer["id"], user_id, now),
                         )
+                    from public_free_practice import record_diagnostic_signup_conversion
+
+                    record_diagnostic_signup_conversion(
+                        db,
+                        session.get("public_free_test_tokens", []),
+                        track,
+                        now,
+                    )
                     db.commit()
                     session.clear()
                     session.update(

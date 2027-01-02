@@ -244,6 +244,38 @@ CREATE TABLE IF NOT EXISTS public_diagnostic_leads (
  consented_at TEXT NOT NULL,
  created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_public_diagnostic_leads_created
+ ON public_diagnostic_leads(created_at);
+CREATE TABLE IF NOT EXISTS public_free_practice_settings (
+ setting_key TEXT PRIMARY KEY,
+ setting_value TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ updated_by INTEGER
+);
+CREATE TABLE IF NOT EXISTS public_free_practice_exclusions (
+ question_id INTEGER PRIMARY KEY,
+ created_at TEXT NOT NULL,
+ created_by INTEGER,
+ FOREIGN KEY(question_id) REFERENCES questions(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS public_free_test_statistics (
+ attempt_token_hash TEXT PRIMARY KEY,
+ track TEXT NOT NULL CHECK(track IN ('teas7','hesi_a2')),
+ test_kind TEXT NOT NULL CHECK(test_kind IN ('subject','mixed','diagnostic')),
+ subjects_json TEXT NOT NULL DEFAULT '[]',
+ started_at TEXT NOT NULL,
+ submitted_at TEXT,
+ score_pct REAL,
+ converted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_public_free_test_statistics_started
+ ON public_free_test_statistics(started_at);
+CREATE INDEX IF NOT EXISTS idx_public_free_test_statistics_track_kind
+ ON public_free_test_statistics(track,test_kind,started_at);
+CREATE TABLE IF NOT EXISTS public_free_practice_maintenance (
+ maintenance_key TEXT PRIMARY KEY,
+ last_run_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS image_library (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  original_name TEXT NOT NULL COLLATE NOCASE, stored_name TEXT NOT NULL,
@@ -265,6 +297,8 @@ ADDED_COLUMNS = {
         ("single_session_kick_count", "INTEGER NOT NULL DEFAULT 0"),
     ),
     "referrals": (("rewarded_at", "TEXT"),),
+    "public_free_test_attempts": (("score_pct", "REAL"),),
+    "public_diagnostic_leads": (("consent_text", "TEXT"),),
     "payments": (
         ("channel", "TEXT"), ("refund_status", "TEXT NOT NULL DEFAULT 'none'"),
         ("refund_note", "TEXT"), ("refunded_at", "TEXT"), ("refunded_by", "INTEGER"),
