@@ -21,6 +21,7 @@
   </div>
   <p class="fine-print">The total includes scored and unscored questions as described in the preparation blueprint.</p>
 </section>
+{% include "public/_feature_depth.html" %}
 <section class="section container sample-links-section" aria-labelledby="sample-links-title">
   <div class="section-heading"><p class="eyebrow">Try before you sign up</p><h2 id="sample-links-title">Free TEAS 7 practice questions.</h2><p>Read sample questions with answers and explanations for each section.</p></div>
   {% include "public/_sample_links.html" %}
@@ -38,6 +39,7 @@
   <div><p class="eyebrow">A practice ladder for every section</p><h2>Repeat with intention.</h2><p>Each subject has multiple practice tests so you can revisit topics without relying on one fixed attempt. Review explanations, identify a weak subtopic, and return to it with a fresh practice session.</p></div>
   <div class="card feature-panel"><h3>Ready when you are</h3><ul class="check-list"><li>Multiple practice tests per subject</li><li>All five question formats</li><li>Five-part answer rationales</li><li>Four-section simulator access</li></ul></div>
 </div></section>
+{% include "public/_feature_showcase.html" %}
 {% with reviews=approved_reviews, track=review_track, show_all_reviews=true %}
   {% include "public/_reviews_block.html" %}
 {% endwith %}

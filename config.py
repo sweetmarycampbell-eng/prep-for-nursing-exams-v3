@@ -75,6 +75,23 @@ except ValueError as exc:
 if not 1 <= PUBLIC_FLASHCARD_PREVIEW_COUNT <= 30:
     raise RuntimeError("PUBLIC_FLASHCARD_PREVIEW_COUNT must be between 1 and 30")
 
+# Capture real product screenshots and set an accurate alt description to show an image.
+# Paths are relative to static/; empty paths keep the text-only feature card.
+FEATURE_SHOWCASE_SCREENSHOTS = {
+    "teas7": {
+        "question_formats": {"path": "", "alt": ""},
+        "rationales": {"path": "", "alt": ""},
+        "analytics": {"path": "", "alt": ""},
+        "missed_review": {"path": "", "alt": ""},
+    },
+    "hesi_a2": {
+        "question_formats": {"path": "", "alt": ""},
+        "rationales": {"path": "", "alt": ""},
+        "analytics": {"path": "", "alt": ""},
+        "missed_review": {"path": "", "alt": ""},
+    },
+}
+
 PLAN_CATALOG = {
     "days_30": {"name": "30 Days Access", "amount_minor": 5900, "access_days": 30},
     "days_60": {"name": "60 Days Access", "amount_minor": 8900, "access_days": 60, "badge": "Most Popular"},

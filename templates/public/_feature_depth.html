@@ -1,0 +1,13 @@
+{% if feature_depth.tests or feature_depth.questions or feature_depth.flashcards %}
+<section class="section container feature-depth" aria-label="{{ track_label }} published content">
+  <div class="section-heading">
+    <p class="eyebrow">Published library</p>
+    <h2>Content available for this track</h2>
+  </div>
+  <dl class="feature-depth-grid">
+    {% if feature_depth.tests %}<div class="card feature-depth-item"><dt>Published tests</dt><dd>{{ feature_depth.tests }}</dd></div>{% endif %}
+    {% if feature_depth.questions %}<div class="card feature-depth-item"><dt>Published questions</dt><dd>{{ feature_depth.questions }}</dd></div>{% endif %}
+    {% if feature_depth.flashcards %}<div class="card feature-depth-item"><dt>Published flashcards</dt><dd>{{ feature_depth.flashcards }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}

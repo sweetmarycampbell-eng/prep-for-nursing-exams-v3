@@ -102,6 +102,20 @@
 .check-list li { position: relative; padding-left: 26px; color: var(--muted-slate); }
 .check-list li::before { content: "✓"; position: absolute; left: 0; color: var(--teas-hover); font-weight: 700; }
 .track-page--hesi .check-list li::before { color: var(--hesi-hover); }
+.feature-depth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px; padding: 0; margin: 0; }
+.feature-depth-item { display: grid; align-content: start; gap: 8px; padding: 20px; }
+.feature-depth-item dt { color: var(--muted-slate); font-size: 0.85rem; }
+.feature-depth-item dd { margin: 0; color: var(--ink); font: 700 clamp(1.65rem, 3vw, 2.25rem)/1 var(--font-mono); }
+.feature-showcase-list { display: grid; gap: 18px; }
+.feature-showcase-card { display: grid; gap: 22px; padding: clamp(22px, 4vw, 32px); }
+.feature-showcase-card--has-image { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.95fr); align-items: center; }
+.feature-showcase-card h3 { margin: 0 0 10px; font-size: 1.4rem; }
+.feature-showcase-copy > p:not(.eyebrow) { max-width: 60ch; }
+.feature-showcase-points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding: 0; margin: 20px 0 0; list-style: none; }
+.feature-showcase-points li { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid var(--hairline); color: var(--muted-slate); font-size: 0.9rem; }
+.feature-showcase-points strong { color: var(--ink); }
+.feature-showcase-figure { min-width: 0; padding: 8px; margin: 0; border: 1px solid var(--hairline); border-radius: 12px; background: var(--canvas); }
+.feature-showcase-figure img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border-radius: 6px; object-fit: contain; }
 .final-cta { text-align: center; }
 .final-cta .eyebrow, .final-cta .hero-actions { justify-content: center; }
 .final-cta > p:not(.eyebrow) { max-width: 60ch; margin-inline: auto; }
@@ -277,7 +291,8 @@
   .hero { min-height: 0; }
   .hero-art { min-height: 310px; }
   .page-hero--compact { min-height: auto; padding-block: 52px 32px; }
-  .track-grid, .split-section, .analytics-layout, .contact-layout { grid-template-columns: 1fr; gap: 24px; }
+  .track-grid, .split-section, .analytics-layout, .contact-layout,
+  .feature-showcase-card--has-image { grid-template-columns: 1fr; gap: 24px; }
   .steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .format-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pricing-grid { grid-template-columns: 1fr; }
@@ -303,6 +318,7 @@
   .step-card { min-height: auto; padding-block: 16px; }
   .step-card h3 { margin: 10px 0 6px; }
   .format-grid, .review-grid, .proof-grid, .about-grid { grid-template-columns: 1fr; }
+  .feature-showcase-points { grid-template-columns: 1fr; }
   .format-card { min-height: 160px; }
   .price-callout, .support-callout { align-items: flex-start; flex-direction: column; }
   .faq-preview { grid-template-columns: 1fr; gap: 20px; }

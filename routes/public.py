@@ -95,6 +95,109 @@ def _approved_reviews(track, limit=None):
     return get_db().execute(query, params).fetchall()
 
 
+def _feature_depth_counts(track):
+    db = get_db()
+    return {
+        "tests": db.execute(
+            "SELECT COUNT(*) FROM exams WHERE track=? AND is_published=1",
+            (track,),
+        ).fetchone()[0],
+        "questions": db.execute(
+            "SELECT COUNT(*) FROM questions WHERE track=? AND qa_status='published'",
+            (track,),
+        ).fetchone()[0],
+        "flashcards": db.execute(
+            "SELECT COUNT(*) FROM flashcards WHERE track=? AND is_published=1",
+            (track,),
+        ).fetchone()[0],
+    }
+
+
+def _feature_screenshot(track, key):
+    screenshot = config.FEATURE_SHOWCASE_SCREENSHOTS[track][key]
+    path = (screenshot.get("path") or "").strip()
+    alt = (screenshot.get("alt") or "").strip()
+    if not path:
+        return None
+    if not alt:
+        raise RuntimeError(
+            "FEATURE_SHOWCASE_SCREENSHOTS[{}][{}] requires alt text".format(
+                track, key
+            )
+        )
+    static_root = os.path.realpath(current_app.static_folder)
+    image_path = os.path.realpath(os.path.join(static_root, path))
+    if os.path.commonpath((static_root, image_path)) != static_root:
+        raise RuntimeError(
+            "Feature showcase image paths must stay inside the static folder"
+        )
+    if not os.path.isfile(image_path):
+        raise RuntimeError(
+            "Configured feature screenshot does not exist: {}".format(path)
+        )
+    return {"path": path, "alt": alt}
+
+
+def _feature_showcase_items(track):
+    items = [
+        {
+            "key": "question_formats",
+            "eyebrow": "Question formats",
+            "title": "Five question formats",
+            "description": "Question formats help you practice the variety you may encounter.",
+            "points": [
+                ("Multiple choice", "Evaluate one best answer."),
+                ("Select all that apply", "Choose every correct response."),
+                ("Fill in the blank", "Recall a term, value, or formula."),
+                ("Ordered response", "Place items in the correct sequence."),
+                ("Hotspot", "Identify a location on a visual."),
+            ],
+        },
+        {
+            "key": "rationales",
+            "eyebrow": "Answer review",
+            "title": "Five-part rationale review",
+            "description": "Review the answer and its supporting explanations after a practice attempt.",
+            "points": [
+                ("Correct answer", "See the keyed answer."),
+                ("Concept", "Review the core concept."),
+                ("Reasoning steps", "Follow the explanation."),
+                ("Distractor notes", "Review why other choices miss."),
+                ("Memory cue", "Use the cue during review."),
+            ],
+        },
+        {
+            "key": "analytics",
+            "eyebrow": "Study analytics",
+            "title": "Read patterns in your practice",
+            "description": "Analytics are based on your submitted practice attempts.",
+            "points": [
+                ("Readiness Predictor", "Review a score and subject-coverage signal."),
+                ("Subtopic Heatmap", "Compare accuracy, time, and mastery by subtopic."),
+                ("Time-Sink Quadrant", "See where responses are fast or slow, right or wrong."),
+                ("Answer-Change Forensics", "Compare first and final answers."),
+            ],
+        },
+        {
+            "key": "missed_review",
+            "eyebrow": "Spaced repetition",
+            "title": "Return to missed questions",
+            "description": "Practice missed scored questions again as they become due.",
+            "points": [
+                ("Leitner boxes", "Correct review answers move forward through the boxes."),
+                ("Retry", "A missed answer returns to Box 1."),
+            ],
+        },
+    ]
+    return [
+        {
+            **item,
+            "screenshot": _feature_screenshot(track, item["key"]),
+        }
+        for item in items
+    ]
+
+
 FAQS = [
     ("Getting Started", "What is PrepForNursingExams?", "PrepForNursingExams is an independent study platform for ATI TEAS 7 and HESI A2 preparation, with structured practice, explanations, and study tools."),
     ("Getting Started", "Can I try questions before choosing a plan?", "Yes. Visit Free Practice to see published free sample exams. A free account is required to save scores and track weak subtopics."),
@@ -256,6 +359,8 @@ def teas7():
         review_track="teas7",
         guarantee_text=config.GUARANTEE_TEXT,
         refund_summary=config.REFUND_SUMMARY,
+        feature_depth=_feature_depth_counts("teas7"),
+        feature_showcases=_feature_showcase_items("teas7"),
         page_track="teas7", **meta,
     )
 
@@ -287,6 +392,8 @@ def hesi_a2():
         review_track="hesi_a2",
         guarantee_text=config.GUARANTEE_TEXT,
         refund_summary=config.REFUND_SUMMARY,
+        feature_depth=_feature_depth_counts("hesi_a2"),
+        feature_showcases=_feature_showcase_items("hesi_a2"),
         page_track="hesi_a2", **meta,
     )
 
