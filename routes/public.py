@@ -336,22 +336,90 @@ def home():
 def teas7():
     blueprint = [
         (subject, question_count, minutes)
-        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS["teas7"].items()
+        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS[
+            "teas7"
+        ].items()
     ]
-    meta = page_meta(
-        "ATI TEAS 7 Practice Tests & Prep | PrepForNursingExams",
-        "Take an ATI TEAS practice test for Reading, Math, Science, or English. Start free, review clear explanations, and build toward a full simulation.",
-        "/teas-7",
-        {"@context": "https://schema.org", "@type": "Course", "name": "ATI TEAS 7 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
+    blueprint_totals = {
+        "questions": sum(question_count for _, question_count, _ in blueprint),
+        "minutes": sum(minutes for _, _, minutes in blueprint),
+    }
+    blueprint_totals["unscored"] = config.TEAS7_BLUEPRINT_UNSCORED_QUESTIONS
+    blueprint_totals["scored"] = (
+        blueprint_totals["questions"] - blueprint_totals["unscored"]
     )
+    subject_names = [subject for subject, _, _ in blueprint]
+    if len(subject_names) > 1:
+        subject_list = "{}, and {}".format(
+            ", ".join(subject_names[:-1]), subject_names[-1]
+        )
+    else:
+        subject_list = ", ".join(subject_names)
+    landing_copy = config.TEAS7_LANDING_COPY
+    faq_items = [
+        {
+            "question": question.strip(),
+            "answer": answer.format(
+                question_total=blueprint_totals["questions"],
+                minutes_total=blueprint_totals["minutes"],
+            ).strip(),
+        }
+        for question, answer in landing_copy["faqs"]
+        if question.strip() and answer.strip()
+    ]
+    course_schema = {
+        "@context": "https://schema.org",
+        "@type": "Course",
+        "name": "ATI TEAS 7 Exam Preparation",
+        "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]},
+    }
+    meta = page_meta(
+        landing_copy["page_title"],
+        landing_copy["meta_description"],
+        "/teas-7",
+        course_schema,
+    )
+    additional_jsonld = [
+        breadcrumb_schema([("Home", "/"), ("TEAS 7", "/teas-7")])
+    ]
+    if faq_items:
+        additional_jsonld.insert(
+            0,
+            {
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": item["question"],
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": item["answer"],
+                        },
+                    }
+                    for item in faq_items
+                ],
+            },
+        )
+    meta["additional_jsonld"] = additional_jsonld
     return render_template(
         "public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES,
+        blueprint_totals=blueprint_totals,
+        landing_copy=landing_copy,
+        hero_lede=landing_copy["hero_lede"].format(subjects=subject_list),
+        faq_items=faq_items,
+        free_practice_url=url_for("public.free_practice", track="teas7"),
+        pricing_url=url_for("public.pricing", track="teas7"),
         guides=GUIDES, public_test_catalog=public_test_catalog("teas7"),
         plans=PLAN_CATALOG,
         plan_prices=_plan_display_prices(),
         plan_track="teas7",
         track_label=TRACK_LABELS["teas7"],
         lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        pricing_heading=landing_copy["pricing_heading"].format(
+            price=_format_price_minor(_lowest_plan_amount_minor()),
+            track_label=TRACK_LABELS["teas7"],
+        ),
         pricing_message=config.PRICING_MESSAGE,
         approved_reviews=_approved_reviews(
             "teas7", config.PUBLIC_REVIEW_PREVIEW_COUNT

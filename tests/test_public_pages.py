@@ -1,3 +1,5 @@
+import html as html_lib
+import json
 import re
 import xml.etree.ElementTree as ET
 
@@ -80,6 +82,109 @@ def test_header_get_started_follows_track_context_without_neutral_default(client
     ).get_data(as_text=True)
     filtered_hesi = client.get("/free-practice?track=hesi_a2").get_data(as_text=True)
     assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in filtered_hesi
+
+
+def test_teas_landing_order_counts_links_and_schemas(app, client):
+    response = client.get("/teas-7")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    main = re.search(r"<main.*?</main>", page, re.DOTALL).group(0)
+
+    expected_order = [
+        'id="teas-hero"',
+        'id="teas-blueprint"',
+        'id="teas-free-practice"',
+        'id="teas-whats-inside"',
+        'id="feature-showcase-title"',
+        'id="landing-pricing-title"',
+        'id="teas-study-guides"',
+        'id="teas-faq"',
+        'id="teas-closing-cta"',
+    ]
+    positions = [main.index(marker) for marker in expected_order]
+    assert positions == sorted(positions)
+
+    assert '<a class="button button--teas" href="/free-practice?track=teas7">' in main
+    assert config.TEAS7_LANDING_COPY["hero_primary_cta"] in main
+    with app.app_context():
+        flashcard_count = get_db().execute(
+            "SELECT COUNT(*) FROM flashcards WHERE track='teas7' AND is_published=1"
+        ).fetchone()[0]
+    assert ('href="/flashcards"' in main) == bool(flashcard_count)
+    assert 'href="/pricing?track=teas7"' in main
+    for plan in config.PLAN_CATALOG.values():
+        assert plan["name"] in main
+    assert "Most Popular" in main
+
+    blueprint = config.TRACK_SUBJECT_PRESETS["teas7"]
+    question_total = sum(questions for questions, _ in blueprint.values())
+    minutes_total = sum(minutes for _, minutes in blueprint.values())
+    assert "{} ({} scored + {} unscored)".format(
+        question_total,
+        question_total - config.TEAS7_BLUEPRINT_UNSCORED_QUESTIONS,
+        config.TEAS7_BLUEPRINT_UNSCORED_QUESTIONS,
+    ) in main
+    assert "{} minutes".format(minutes_total) in main
+    for subject, (questions, minutes) in blueprint.items():
+        assert html_lib.escape(subject) in main
+        assert "<strong>{}</strong> questions".format(questions) in main
+        assert "{} minutes in the exam blueprint".format(minutes) in main
+
+    title = html_lib.unescape(re.search(r"<title>(.*?)</title>", page).group(1))
+    description = html_lib.unescape(
+        re.search(r'<meta name="description" content="(.*?)">', page).group(1)
+    )
+    assert "TEAS" in title and len(title) <= 60
+    assert "TEAS" in re.search(r"<h1>(.*?)</h1>", main, re.DOTALL).group(1)
+    assert len(description) <= 155
+    canonical = config.SITE_CONFIG["canonical_base_url"].rstrip("/") + "/teas-7"
+    assert '<link rel="canonical" href="{}">'.format(canonical) in page
+
+    documents = [
+        json.loads(value)
+        for value in re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL
+        )
+    ]
+    schemas = {schema["@type"]: schema for schema in documents}
+    assert {"Course", "FAQPage", "BreadcrumbList"} <= schemas.keys()
+    faq_section = re.search(
+        r'<section id="teas-faq".*?</section>', main, re.DOTALL
+    ).group(0)
+    visible_questions = [
+        html_lib.unescape(question)
+        for question in re.findall(r"<summary>(.*?)</summary>", faq_section)
+    ]
+    visible_faqs = [
+        (html_lib.unescape(question).strip(), html_lib.unescape(answer).strip())
+        for question, answer in re.findall(
+            r"<summary>(.*?)</summary>\s*<p>(.*?)</p>", faq_section, re.DOTALL
+        )
+    ]
+    schema_faqs = [
+        (item["name"], item["acceptedAnswer"]["text"])
+        for item in schemas["FAQPage"]["mainEntity"]
+    ]
+    assert [question for question, _ in schema_faqs] == visible_questions
+    assert schema_faqs == visible_faqs
+    assert len(schema_faqs) == 9
+
+
+def test_teas_landing_faq_section_and_schema_hide_when_empty(client, monkeypatch):
+    monkeypatch.setattr(config, "TEAS7_LANDING_COPY", {
+        **config.TEAS7_LANDING_COPY,
+        "faqs": [],
+    })
+    page = client.get("/teas-7").get_data(as_text=True)
+    assert 'id="teas-faq"' not in page
+    documents = [
+        json.loads(value)
+        for value in re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL
+        )
+    ]
+    assert "Course" in {schema["@type"] for schema in documents}
+    assert "FAQPage" not in {schema["@type"] for schema in documents}
 
 
 def test_register_requires_track_choice_when_track_is_not_given(client):

@@ -1,7 +1,7 @@
 <section class="section container landing-pricing-block" aria-labelledby="landing-pricing-title">
   <div class="section-heading">
     <p class="eyebrow">One-time access</p>
-    <h2 id="landing-pricing-title">Plans start at ${{ lowest_plan_price }} for {{ track_label }}.</h2>
+    <h2 id="landing-pricing-title">{{ pricing_heading|default("Plans start at $" ~ lowest_plan_price ~ " for " ~ track_label ~ ".", true) }}</h2>
     {% if pricing_message %}<p class="pricing-message">{{ pricing_message }}</p>{% endif %}
   </div>
   {% set pricing_context = false %}

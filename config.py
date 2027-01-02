@@ -57,6 +57,91 @@ TRACK_SUBJECT_PRESETS = {
     },
 }
 
+TEAS7_BLUEPRINT_UNSCORED_QUESTIONS = 20
+
+# Owner-editable copy for the TEAS 7 landing page.
+TEAS7_LANDING_COPY = {
+    "page_title": "ATI TEAS 7 Practice Tests",
+    "meta_description": (
+        "Practice TEAS 7 with free questions, subject practice, clear explanations, "
+        "and a four-section simulator. Review one-time access plans."
+    ),
+    "hero_eyebrow": "Make every practice session count",
+    "hero_headline": "TEAS 7 practice tests with clear explanations for every answer.",
+    "hero_lede": (
+        "Practice tests and questions across {subjects}, with a full four-section "
+        "simulator."
+    ),
+    "hero_primary_cta": "Try free TEAS 7 questions",
+    "hero_secondary_cta": "See one-time plans",
+    "blueprint_heading": "Four sections, one complete view.",
+    "free_practice_heading": "Free TEAS 7 practice, by section.",
+    "whats_inside_heading": "A clear view of what is inside.",
+    "whats_inside_description": (
+        "Build familiarity with each section, then use explanations and study tools "
+        "to decide what to review next."
+    ),
+    "pricing_heading": "Plans start at ${price} for {track_label}.",
+    "guides_heading": "TEAS 7 study guides.",
+    "faq_heading": "Common questions about TEAS 7 practice.",
+    "closing_heading": "Start with free TEAS 7 questions.",
+    "closing_description": (
+        "Explore free section questions and public practice before choosing a plan."
+    ),
+    "closing_cta": "Start free practice",
+    "faqs": [
+        (
+            "How many questions and how much time are on the TEAS 7?",
+            "The section blueprint shown here totals {question_total} questions and "
+            "{minutes_total} minutes. Check ATI's current test-day guidance for "
+            "official exam details.",
+        ),
+        (
+            "What is a good TEAS 7 score?",
+            "There is no single passing score. Each nursing program sets its own "
+            "requirement, so ask your program which total and section scores it expects.",
+        ),
+        (
+            "Can I use a calculator on the TEAS 7?",
+            "Calculator availability and test-day rules can depend on the current exam "
+            "interface and administration. Check ATI's current test-day guidance "
+            "before your exam.",
+        ),
+        (
+            "What question formats can I practice?",
+            "Practice includes multiple choice, select all that apply, fill in the "
+            "blank, ordered response, and hotspot questions.",
+        ),
+        (
+            "What is included with a TEAS 7 plan?",
+            "Plans cover one exam track, multiple practice tests per subject, unlimited "
+            "retakes during active access, and study and performance tools.",
+        ),
+        (
+            "Can I try TEAS 7 questions without an account?",
+            "Yes. The free TEAS 7 section question pages can be read without an account. "
+            "Public free tests and the short diagnostic are also available without "
+            "an account when published questions are available.",
+        ),
+        (
+            "How long does access last, and does it renew?",
+            "Choose from the access periods shown on the plans below. Plans are "
+            "one-time purchases and do not automatically renew.",
+        ),
+        (
+            "What is the refund policy?",
+            "Refund requests are reviewed individually under the published refund "
+            "policy. Review that policy for details and how to contact support.",
+        ),
+        (
+            "Is the TEAS 7 the same as the HESI A2?",
+            "No. The TEAS 7 follows one fixed four-section blueprint, while schools "
+            "choose which HESI A2 sections they require. Confirm your program's "
+            "admission requirements before choosing an exam.",
+        ),
+    ],
+}
+
 try:
     PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT = int(
         os.environ.get("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT", "10")
