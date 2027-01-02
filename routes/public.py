@@ -83,6 +83,18 @@ def _plan_display_prices():
     }
 
 
+def _approved_reviews(track, limit=None):
+    query = """SELECT display_name, track, rating, score_achieved, quote, approved_at
+               FROM student_reviews
+               WHERE status='approved' AND track=?
+               ORDER BY approved_at DESC, id DESC"""
+    params = [track]
+    if limit is not None:
+        query += " LIMIT ?"
+        params.append(limit)
+    return get_db().execute(query, params).fetchall()
+
+
 FAQS = [
     ("Getting Started", "What is PrepForNursingExams?", "PrepForNursingExams is an independent study platform for ATI TEAS 7 and HESI A2 preparation, with structured practice, explanations, and study tools."),
     ("Getting Started", "Can I try questions before choosing a plan?", "Yes. Visit Free Practice to see published free sample exams. A free account is required to save scores and track weak subtopics."),
@@ -238,6 +250,12 @@ def teas7():
         track_label=TRACK_LABELS["teas7"],
         lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
         pricing_message=config.PRICING_MESSAGE,
+        approved_reviews=_approved_reviews(
+            "teas7", config.PUBLIC_REVIEW_PREVIEW_COUNT
+        ),
+        review_track="teas7",
+        guarantee_text=config.GUARANTEE_TEXT,
+        refund_summary=config.REFUND_SUMMARY,
         page_track="teas7", **meta,
     )
 
@@ -263,6 +281,12 @@ def hesi_a2():
         track_label=TRACK_LABELS["hesi_a2"],
         lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
         pricing_message=config.PRICING_MESSAGE,
+        approved_reviews=_approved_reviews(
+            "hesi_a2", config.PUBLIC_REVIEW_PREVIEW_COUNT
+        ),
+        review_track="hesi_a2",
+        guarantee_text=config.GUARANTEE_TEXT,
+        refund_summary=config.REFUND_SUMMARY,
         page_track="hesi_a2", **meta,
     )
 
@@ -1672,6 +1696,8 @@ def pricing():
         checkout_configured=bool(current_app.config.get("PAYSTACK_SECRET_KEY")),
         pricing_context=True,
         pricing_message=config.PRICING_MESSAGE,
+        guarantee_text=config.GUARANTEE_TEXT,
+        refund_summary=config.REFUND_SUMMARY,
         **meta,
     )
 
@@ -1730,7 +1756,11 @@ def about():
         "Learn about our mission to make nursing entrance exam preparation more structured, clear, and useful.",
         "/about",
     )
-    return render_template("public/about.html", **meta)
+    return render_template(
+        "public/about.html",
+        question_review_text=config.QUESTION_REVIEW_TEXT,
+        **meta,
+    )
 
 
 @public.route("/contact", methods=["GET", "POST"])

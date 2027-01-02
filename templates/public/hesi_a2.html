@@ -36,5 +36,9 @@
   <div><p class="eyebrow">Customizable preparation</p><h2>Study what your program asks for.</h2><p>HESI A2 subject requirements can vary by school. Select the required subjects for your plan and keep your practice organized around those priorities.</p></div>
   <div class="card feature-panel"><h3>Practice on your terms</h3><ul class="check-list"><li>Customizable required subjects</li><li>Multiple practice tests per subject</li><li>All five question formats</li><li>Five-part rationales and review tools</li></ul></div>
 </div></section>
+{% with reviews=approved_reviews, track=review_track, show_all_reviews=true %}
+  {% include "public/_reviews_block.html" %}
+{% endwith %}
 {% include "public/_pricing_block.html" %}
+{% include "public/_trust_pricing_block.html" %}
 {% endblock %}
