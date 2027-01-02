@@ -113,6 +113,17 @@ def _feature_depth_counts(track):
     }
 
 
+def _published_test_counts_by_subject(track):
+    rows = get_db().execute(
+        """SELECT subject, COUNT(*) AS test_count
+           FROM exams
+           WHERE track=? AND is_published=1
+           GROUP BY subject""",
+        (track,),
+    ).fetchall()
+    return {row["subject"]: row["test_count"] for row in rows}
+
+
 def _feature_screenshot(track, key):
     screenshot = config.FEATURE_SHOWCASE_SCREENSHOTS[track][key]
     path = (screenshot.get("path") or "").strip()
@@ -437,22 +448,84 @@ def teas7():
 def hesi_a2():
     blueprint = [
         (subject, question_count, minutes)
-        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS["hesi_a2"].items()
+        for subject, (question_count, minutes) in config.TRACK_SUBJECT_PRESETS[
+            "hesi_a2"
+        ].items()
+    ]
+    subject_names = [subject for subject, _, _ in blueprint]
+    if len(subject_names) > 1:
+        subject_list = "{}, and {}".format(
+            ", ".join(subject_names[:-1]), subject_names[-1]
+        )
+    else:
+        subject_list = ", ".join(subject_names)
+    landing_copy = config.HESI_A2_LANDING_COPY
+    hesi_catalog = public_test_catalog("hesi_a2").get("hesi_a2")
+    faq_items = [
+        {"question": question.strip(), "answer": answer.strip()}
+        for question, answer in landing_copy["faqs"]
+        if question.strip() and answer.strip()
     ]
     meta = page_meta(
-        "HESI A2 Practice Tests & Prep | PrepForNursingExams",
-        "HESI A2 practice tests for the subjects your program requires. Choose your sections, review clear explanations, and retake tests as you study.",
+        landing_copy["page_title"],
+        landing_copy["meta_description"],
         "/hesi-a2",
-        {"@context": "https://schema.org", "@type": "Course", "name": "HESI A2 Exam Preparation", "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]}},
+        {
+            "@context": "https://schema.org",
+            "@type": "Course",
+            "name": "HESI A2 Exam Preparation",
+            "provider": {"@type": "Organization", "name": SITE_CONFIG["brand_name"]},
+        },
     )
+    additional_jsonld = [
+        breadcrumb_schema([("Home", "/"), ("HESI A2", "/hesi-a2")])
+    ]
+    if faq_items:
+        additional_jsonld.insert(
+            0,
+            {
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": item["question"],
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": item["answer"],
+                        },
+                    }
+                    for item in faq_items
+                ],
+            },
+        )
+    meta["additional_jsonld"] = additional_jsonld
     return render_template(
-        "public/hesi_a2.html", blueprint=blueprint,
-        public_test_catalog=public_test_catalog("hesi_a2"),
+        "public/hesi_a2.html",
+        blueprint=blueprint,
+        published_tests_by_subject=_published_test_counts_by_subject("hesi_a2"),
+        blueprint_source=config.HESI_A2_BLUEPRINT_SOURCE,
+        landing_copy=landing_copy,
+        hero_lede=landing_copy["hero_lede"].format(subjects=subject_list),
+        faq_items=faq_items,
+        public_test_catalog={"hesi_a2": hesi_catalog} if hesi_catalog else {},
+        hesi_subject_test_catalog=hesi_catalog["subjects"] if hesi_catalog else [],
+        free_practice_url=(
+            hesi_catalog["diagnostic_url"]
+            if hesi_catalog
+            else url_for("public.free_practice", track="hesi_a2")
+        ),
+        pricing_url=url_for("public.pricing", track="hesi_a2"),
+        guides=GUIDES,
         plans=PLAN_CATALOG,
         plan_prices=_plan_display_prices(),
         plan_track="hesi_a2",
         track_label=TRACK_LABELS["hesi_a2"],
         lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        pricing_heading=landing_copy["pricing_heading"].format(
+            price=_format_price_minor(_lowest_plan_amount_minor()),
+            track_label=TRACK_LABELS["hesi_a2"],
+        ),
         pricing_message=config.PRICING_MESSAGE,
         approved_reviews=_approved_reviews(
             "hesi_a2", config.PUBLIC_REVIEW_PREVIEW_COUNT
@@ -462,7 +535,8 @@ def hesi_a2():
         refund_summary=config.REFUND_SUMMARY,
         feature_depth=_feature_depth_counts("hesi_a2"),
         feature_showcases=_feature_showcase_items("hesi_a2"),
-        page_track="hesi_a2", **meta,
+        page_track="hesi_a2",
+        **meta,
     )
 
 

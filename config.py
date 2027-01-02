@@ -142,6 +142,93 @@ TEAS7_LANDING_COPY = {
     ],
 }
 
+# Owner-editable copy for the HESI A2 landing page. Verify the source against
+# the planning figures and update both the citation and note before publishing.
+HESI_A2_BLUEPRINT_SOURCE = (
+    "Elsevier: Admission Assessment Exam Review, 6th edition",
+    "https://shop.elsevier.com/books/admission-assessment-exam-review/hesi/978-0-443-11409-0",
+)
+
+HESI_A2_LANDING_COPY = {
+    "page_title": "HESI A2 Practice Tests",
+    "meta_description": (
+        "Prepare for the HESI A2 subjects your program requires with free practice, "
+        "clear rationales, and one-time access plans."
+    ),
+    "hero_eyebrow": "Build a plan around your requirements",
+    "hero_headline": "HESI A2 practice tests for the subjects your program requires.",
+    "hero_lede": (
+        "Practice tests and questions across {subjects}, with clear rationales "
+        "and flexible subject practice."
+    ),
+    "hero_primary_cta": "Try free HESI A2 questions",
+    "hero_secondary_cta": "See one-time plans",
+    "blueprint_heading": "Start with the subjects your program requires.",
+    "blueprint_note": (
+        "Programs select which HESI A2 subjects applicants take. Question counts "
+        "and times below are planning references; confirm your program's specific "
+        "requirements."
+    ),
+    "free_practice_heading": "Free HESI A2 questions by subject.",
+    "whats_inside_heading": "Practice by subject, then review what you missed.",
+    "whats_inside_description": (
+        "Choose the subjects your program requires, work through practice, and use "
+        "clear explanations and study tools to guide your next session."
+    ),
+    "pricing_heading": "Plans start at ${price} for {track_label}.",
+    "guides_heading": "HESI A2 guides and exam comparisons.",
+    "faq_heading": "Common questions about HESI A2 practice.",
+    "closing_heading": "Start with free HESI A2 questions.",
+    "closing_description": (
+        "Explore free subject practice before choosing a one-time access plan."
+    ),
+    "closing_cta": "Start free HESI A2 practice",
+    "faqs": [
+        (
+            "Which HESI A2 subjects will I need to take?",
+            "Your school or program decides which HESI A2 subjects you need. Confirm "
+            "your required sections and any test-day instructions with its admissions "
+            "or nursing program.",
+        ),
+        (
+            "How many questions and how much time are on the HESI A2?",
+            "Question counts and timing can vary by subject and program. The table "
+            "above is a planning reference, not a universal exam total; ask your "
+            "program for the requirements that apply to you.",
+        ),
+        (
+            "What score do I need to pass the HESI A2?",
+            "There is no single passing score for every program. Ask the school you "
+            "are applying to which score or subject thresholds it requires.",
+        ),
+        (
+            "Can I use a calculator on the HESI A2?",
+            "Calculator availability and permitted tools depend on your exam "
+            "administration. Confirm the current instructions with your school or "
+            "testing provider.",
+        ),
+        (
+            "Can I retake a practice test?",
+            "Paid access includes unlimited retakes during the active access period.",
+        ),
+        (
+            "What is included in a HESI A2 plan?",
+            "Plans include one exam track, multiple practice tests per subject, "
+            "unlimited retakes during active access, and study and performance tools.",
+        ),
+        (
+            "How long does access last, and does it renew?",
+            "Choose from the access periods shown on the plans below. Plans are "
+            "one-time purchases and do not automatically renew.",
+        ),
+        (
+            "What is the refund policy?",
+            "Refund requests are reviewed individually under the published refund "
+            "policy. Review that policy for details and how to contact support.",
+        ),
+    ],
+}
+
 try:
     PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT = int(
         os.environ.get("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT", "10")
