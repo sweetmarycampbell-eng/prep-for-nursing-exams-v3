@@ -1,0 +1,127 @@
+{% extends "portal.html" %}
+{% block portal_content %}
+<div class="student-stack">
+  <section class="student-hero">
+    <div class="student-inline">
+      <span class="student-badge student-badge--track">{{ active_track|track_label }}</span>
+      {% if plan.analytics.submitted_attempts %}
+      <span class="student-badge">{{ plan.analytics.submitted_attempts }} submitted attempt{{ 's' if plan.analytics.submitted_attempts != 1 else '' }}</span>
+      {% endif %}
+    </div>
+    <h2>Your next steps, based on your results</h2>
+    <p>{{ plan.pacing_message }}</p>
+    <div class="student-actions">
+      <a class="student-button student-button--primary" href="{{ plan.start_url }}">{{ plan.start_label }}</a>
+      <a class="student-button" href="{{ url_for('student.settings') }}">Update goals and subjects</a>
+    </div>
+    <p class="portal-muted">{{ plan.start_note }}</p>
+  </section>
+
+  {% if plan.hesi_subjects_unselected %}
+  <section class="portal-alert portal-alert--warning" role="status">
+    <span>Choose the HESI A2 subjects your program requires so this plan can focus on the right sections.</span>
+    <a href="{{ url_for('student.settings') }}">Select subjects</a>
+  </section>
+  {% endif %}
+
+  <section class="student-grid">
+    <article class="student-card">
+      <p class="portal-kicker">Existing readiness estimate</p>
+      <h2>{{ plan.analytics.readiness.band }}</h2>
+      {% if plan.analytics.readiness.estimate_pct is not none %}
+      <p class="student-kpi"><strong>{{ '%.1f'|format(plan.analytics.readiness.estimate_pct) }}%</strong></p>
+      {% else %}
+      <p>No account-based attempts yet; the estimate will appear after you submit a signed-in practice test.</p>
+      {% endif %}
+      {% if plan.analytics.readiness.target_score_pct is not none %}
+      <p>Target cutoff in Goal &amp; Subjects: {{ '%.1f'|format(plan.analytics.readiness.target_score_pct) }}%</p>
+      {% endif %}
+      <p class="portal-muted">{{ plan.analytics.readiness.disclaimer }}</p>
+      <a class="student-card-link" href="{{ url_for('student.analytics') }}">View study analytics</a>
+    </article>
+    <article class="student-card">
+      <p class="portal-kicker">Review queue</p>
+      <h2>{{ plan.due_count }} missed question{{ 's' if plan.due_count != 1 else '' }} due</h2>
+      {% if plan.due_items %}
+      <ul class="student-list">
+        {% for item in plan.due_items %}
+        <li class="student-list-item">
+          <div><strong>{{ item.subject }}{% if item.subtopic %} · {{ item.subtopic }}{% endif %}</strong>
+            <p>{{ item.due_count }} due for review</p></div>
+          <a class="student-button" href="{{ url_for('student.missed', subject=item.subject) }}">Review</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No missed questions are due right now.</p>
+      <a class="student-card-link" href="{{ url_for('student.missed') }}">View missed questions</a>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="student-card">
+    <p class="portal-kicker">Prioritize from your heatmap</p>
+    <h2>Weakest subjects and subtopics first</h2>
+    {% if plan.subject_priorities %}
+    <ul class="student-list">
+      {% for item in plan.subject_priorities %}
+      <li class="student-list-item">
+        <div><strong>{{ loop.index }}. {{ item.subject }}</strong>
+          <p>{{ item.accuracy_pct }}% accuracy · {{ item.correct }} of {{ item.total }} correct</p></div>
+          <a class="student-button" href="{{ url_for('student.practice', subject=item.subject) }}">Practice subject</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif plan.analytics.submitted_attempts %}
+    <p>There is not enough answered subtopic data to order subjects yet. Keep practicing in your active track.</p>
+    {% else %}
+    <p>Complete a signed-in practice test to build a subject and subtopic baseline.</p>
+    {% endif %}
+
+    {% if plan.priority_topics %}
+    <h3>Subtopic detail</h3>
+    <ul class="student-list">
+      {% for item in plan.priority_topics %}
+      <li class="student-list-item">
+        <div><strong>{{ item.subject }} · {{ item.subtopic }}</strong>
+          <p>{{ item.accuracy_pct }}% accuracy · {{ item.correct }} of {{ item.total }} correct · {{ item.band|title }}</p></div>
+        <a class="student-button" href="{{ url_for('student.practice', subject=item.subject) }}">Practice</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="student-card">
+    <p class="portal-kicker">Published practice for your active track</p>
+    <h2>Suggested tests</h2>
+    {% if plan.suggested_tests %}
+    <ul class="student-list">
+      {% for exam in plan.suggested_tests %}
+      <li class="student-list-item">
+        <div><strong>{{ exam.subject }} · {{ exam.title }}</strong>
+          <p>{{ exam.question_count }} questions{% if exam.duration_minutes %} · {{ exam.duration_minutes }} min{% endif %}</p></div>
+        <a class="student-button student-button--primary" href="{{ exam.url }}">Open test</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No published unlocked practice tests match your active subjects yet.</p>
+    <a class="student-card-link" href="{{ url_for('student.practice') }}">Browse practice ladders</a>
+    {% endif %}
+  </section>
+
+  <section class="student-card">
+    <p class="portal-kicker">A flexible checklist</p>
+    <h2>Next seven days</h2>
+    <ol class="student-list">
+      {% for task in plan.weekly_tasks %}
+      <li class="student-list-item">
+        <div><strong>{{ task.day }} · {{ task.focus }}</strong><p>{{ task.action }}</p></div>
+        <a class="student-button" href="{{ task.href }}">Open</a>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

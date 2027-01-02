@@ -77,6 +77,7 @@
         <a href="{{ url_for('admin.resources_list') }}" {% if request.path.startswith('/admin/resources') %}aria-current="page"{% endif %}>Study resources</a>
       {% else %}
         <a href="{{ url_for('student.dashboard') }}" {% if request.path == '/student' %}aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{{ url_for('student.study_plan') }}" {% if request.path == '/student/study-plan' %}aria-current="page"{% endif %}>Study Plan</a>
         <a href="{{ url_for('student.practice') }}" {% if request.path == '/student/practice' %}aria-current="page"{% endif %}>Practice Ladders</a>
         {% if (published_sections|default({})).get('simulations', 0) %}<a href="{{ url_for('student.simulations') }}" {% if request.path == '/student/simulations' %}aria-current="page"{% endif %}>Full Simulations</a>{% endif %}
         <a href="{{ url_for('student.missed') }}" {% if request.path == '/student/missed' %}aria-current="page"{% endif %}>Missed Questions</a>

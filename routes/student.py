@@ -34,6 +34,7 @@ from exam_display import (
     ordered_review, render_distractor_notes, render_passage_text, render_rich_text, track_label,
 )
 from grading import grade_question
+from public_free_tests import PUBLIC_TRACKS, public_subject_catalog
 from security import is_safe_url, role_required
 
 student = Blueprint("student", __name__)
@@ -364,6 +365,251 @@ def dashboard():
     return _render_portal(
         "student/dashboard.html", "Study dashboard", "/student",
         user, track, dual, **context,
+    )
+
+
+def _personal_study_plan(user, track):
+    db = get_db()
+    analytics = get_student_analytics(db, user["id"], track)
+    subjects = _subjects_for(user, track)
+    selected_hesi = _decode_json(user["hesi_selected_subjects_json"], [])
+    if not isinstance(selected_hesi, list):
+        selected_hesi = []
+    hesi_subjects_unselected = (
+        track == "hesi_a2"
+        and not any(subject in config.TRACK_SUBJECT_PRESETS[track] for subject in selected_hesi)
+    )
+    subject_positions = {subject: index for index, subject in enumerate(subjects)}
+    heatmap = [
+        row for row in analytics["heatmap"]
+        if row["subject"] in subject_positions and row["accuracy_pct"] is not None
+    ]
+    heatmap.sort(key=lambda row: (
+        row["accuracy_pct"],
+        -row["total"],
+        subject_positions[row["subject"]],
+        row["subtopic"].casefold(),
+    ))
+
+    subject_totals = {}
+    for row in heatmap:
+        summary = subject_totals.setdefault(
+            row["subject"], {"subject": row["subject"], "total": 0, "correct": 0}
+        )
+        summary["total"] += row["total"]
+        summary["correct"] += row["correct"]
+    subject_priorities = [
+        {
+            **summary,
+            "accuracy_pct": round(summary["correct"] / summary["total"] * 100, 1),
+        }
+        for summary in subject_totals.values()
+    ]
+    subject_priorities.sort(key=lambda row: (
+        row["accuracy_pct"],
+        -row["total"],
+        subject_positions[row["subject"]],
+    ))
+    prioritized_subjects = [
+        row["subject"] for row in subject_priorities
+    ] + [
+        subject for subject in subjects
+        if subject not in subject_totals
+    ]
+
+    now = utcnow()
+    due_rows = db.execute(
+        """SELECT mq.subject,q.subtopic,COUNT(*) AS due_count
+           FROM missed_queue mq JOIN questions q ON q.id=mq.question_id
+           WHERE mq.user_id=? AND mq.track=? AND q.track=? AND mq.is_mastered=0
+             AND mq.next_review_at IS NOT NULL AND mq.next_review_at<=?
+           GROUP BY mq.subject,q.subtopic
+           ORDER BY due_count DESC,mq.subject,q.subtopic""",
+        (user["id"], track, track, now),
+    ).fetchall()
+    due_items = [
+        dict(row) for row in due_rows
+        if row["subject"] in subject_positions
+    ]
+    due_count = sum(row["due_count"] for row in due_items)
+
+    exam_rows = db.execute(
+        """SELECT e.id,e.track,e.subject,e.title,e.exam_kind,e.duration_minutes,
+                  e.is_free,e.is_published,e.ladder_order,
+                  COUNT(eq.question_id) AS question_count
+           FROM exams e LEFT JOIN exam_questions eq ON eq.exam_id=e.id
+           WHERE e.track=? AND e.is_published=1
+             AND e.exam_kind IN ('practice_ladder','subject_quiz','free_sample')
+           GROUP BY e.id
+           ORDER BY CASE e.is_free WHEN 1 THEN 0 ELSE 1 END,
+                    e.subject,e.ladder_order,e.title,e.id""",
+        (track,),
+    ).fetchall()
+    exams_by_subject = {}
+    for row in exam_rows:
+        exam = dict(row)
+        if (
+            exam["subject"] in subject_positions
+            and exam["question_count"] > 0
+            and _exam_accessible(user, exam)
+        ):
+            exam["url"] = url_for("student.exam_instructions", exam_id=exam["id"])
+            exams_by_subject.setdefault(exam["subject"], []).append(exam)
+    suggested_tests = [
+        exams_by_subject[subject][0]
+        for subject in prioritized_subjects
+        if exams_by_subject.get(subject)
+    ]
+    suggested_by_subject = {
+        exam["subject"]: exam for exam in suggested_tests
+    }
+
+    account_diagnostic = None
+    if not analytics["submitted_attempts"]:
+        subject_placeholders = ",".join("?" for _ in subjects)
+        diagnostic_rows = db.execute(
+            """SELECT e.id,e.track,e.subject,e.title,e.is_free,e.is_published,
+                      COUNT(eq.question_id) AS question_count
+               FROM exams e LEFT JOIN exam_questions eq ON eq.exam_id=e.id
+               WHERE e.track=? AND e.is_published=1 AND e.exam_kind='diagnostic'
+                 AND NOT EXISTS (
+                   SELECT 1 FROM exam_questions diagnostic_eq
+                   JOIN questions diagnostic_q ON diagnostic_q.id=diagnostic_eq.question_id
+                   WHERE diagnostic_eq.exam_id=e.id
+                     AND diagnostic_q.subject NOT IN ({})
+                 )
+               GROUP BY e.id
+               ORDER BY CASE e.is_free WHEN 1 THEN 0 ELSE 1 END,e.title,e.id""".format(
+                   subject_placeholders
+               ),
+            (track, *subjects),
+        ).fetchall()
+        account_diagnostic = next(
+            (
+                dict(row) for row in diagnostic_rows
+                if row["question_count"] > 0
+                and (not row["subject"] or row["subject"] in subject_positions)
+                and _exam_accessible(user, row)
+            ),
+            None,
+        )
+    public_catalog = public_subject_catalog(db, track).get(track, [])
+    if track == "hesi_a2" and not hesi_subjects_unselected:
+        selected_subjects = set(subjects)
+        if any(item["subject"] not in selected_subjects for item in public_catalog):
+            public_catalog = []
+    public_track_slug = next(
+        (slug for slug, value in PUBLIC_TRACKS.items() if value == track),
+        None,
+    )
+    public_diagnostic_url = (
+        url_for("public.free_diagnostic", track_slug=public_track_slug)
+        if public_catalog and public_track_slug
+        else None
+    )
+    if account_diagnostic:
+        start_url = url_for(
+            "student.exam_instructions", exam_id=account_diagnostic["id"]
+        )
+        start_label = "Start your account-based diagnostic"
+        start_note = "This signed-in attempt will contribute to your study analytics."
+    elif not analytics["submitted_attempts"] and public_diagnostic_url:
+        start_url = public_diagnostic_url
+        start_label = "Take a free no-account diagnostic"
+        start_note = "Public diagnostic results are not attached to your account; signed-in practice updates this plan."
+    elif suggested_tests:
+        start_url = suggested_tests[0]["url"]
+        start_label = "Start your next practice test"
+        start_note = "Choose a published test from your active track and selected subjects."
+    else:
+        start_url = url_for("student.practice")
+        start_label = "Browse track-matched practice"
+        start_note = "Choose a published practice test for one of your active subjects."
+
+    target_days = _days_left(user)
+    if target_days is None:
+        pacing_message = "Add a target exam date in Goal & Subjects to see your countdown."
+    elif target_days > 0:
+        pacing_message = (
+            f"Your target exam date is {target_days} days away. "
+            "This plan lays out the next seven days; revisit it as your results change."
+        )
+    elif target_days == 0:
+        pacing_message = "Your target exam date is today. Use the plan for a focused final review."
+    else:
+        pacing_message = (
+            "Your target exam date has passed. Keep practicing at your own pace "
+            "or update your date in Goal & Subjects."
+        )
+
+    tasks = []
+    today = _now().date()
+    for index in range(7):
+        day = today + timedelta(days=index)
+        if index == 0 and due_count:
+            focus = "Due missed-question review"
+            action = f"Review {due_count} question{'s' if due_count != 1 else ''} due today."
+            href = url_for("student.missed")
+        elif heatmap:
+            topic = heatmap[(index - int(bool(due_count))) % len(heatmap)]
+            focus = f"{topic['subject']} · {topic['subtopic']}"
+            exam = suggested_by_subject.get(topic["subject"])
+            action = (
+                f"Review this area ({topic['correct']} of {topic['total']} correct), "
+                "then complete a focused practice test."
+            )
+            href = exam["url"] if exam else url_for(
+                "student.practice", subject=topic["subject"]
+            )
+        elif suggested_tests:
+            exam = suggested_tests[(index - int(bool(due_count))) % len(suggested_tests)]
+            focus = exam["subject"]
+            action = f"Complete {exam['title']} and review its explanations."
+            href = exam["url"]
+        elif public_diagnostic_url and not analytics["submitted_attempts"] and index == 0:
+            focus = "Build a baseline"
+            action = "Take a diagnostic before choosing your next areas to review."
+            href = public_diagnostic_url
+        else:
+            subject = subjects[index % len(subjects)] if subjects else "Core review"
+            focus = subject
+            action = "Choose a published practice test and review the explanations."
+            href = url_for("student.practice", subject=subject) if subjects else url_for("student.practice")
+        tasks.append({
+            "date": day.isoformat(),
+            "day": day.strftime("%a"),
+            "focus": focus,
+            "action": action,
+            "href": href,
+        })
+
+    return {
+        "analytics": analytics,
+        "subjects": subjects,
+        "hesi_subjects_unselected": hesi_subjects_unselected,
+        "subject_priorities": subject_priorities,
+        "priority_topics": heatmap[:6],
+        "due_items": due_items,
+        "due_count": due_count,
+        "suggested_tests": suggested_tests,
+        "start_url": start_url,
+        "start_label": start_label,
+        "start_note": start_note,
+        "target_days": target_days,
+        "pacing_message": pacing_message,
+        "weekly_tasks": tasks,
+    }
+
+
+@student.get("/student/study-plan")
+@role_required("student")
+def study_plan():
+    user = _student_user()
+    track, dual = _student_track_state(user)
+    plan = _personal_study_plan(user, track)
+    return _render_portal(
+        "student/study_plan.html", "Personal study plan", "/student/study-plan",
+        user, track, dual, plan=plan,
     )
 
 
