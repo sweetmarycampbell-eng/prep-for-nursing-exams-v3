@@ -538,6 +538,125 @@ def test_dashboard_study_nudges_weekly_plan_referrals_and_hesi_subject_filter(ap
         assert json.loads(user["hesi_selected_subjects_json"]) == ["Math", "Biology"]
 
 
+def test_study_plan_without_history_starts_with_an_account_diagnostic(app):
+    client = app.test_client()
+    user_id, token = _create_user(app, track="teas7")
+    question_id = _create_question(app, track="teas7", subject="Reading")
+    diagnostic_id = _create_exam(
+        app, [question_id], track="teas7", subject="Reading",
+        title="TEAS baseline diagnostic", kind="diagnostic",
+    )
+    _as_user(client, user_id, token)
+
+    response = client.get("/student/study-plan")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "No account-based attempts yet" in page
+    assert "Start your account-based diagnostic" in page
+    assert f'href="/student/exams/{diagnostic_id}"' in page
+    assert "Take a diagnostic before choosing your next areas to review." in page
+    assert 'href="/student/study-plan"' in page and "Study Plan</a>" in page
+    assert 'href="/student/study-plan">View study plan</a>' in client.get(
+        "/student"
+    ).get_data(as_text=True)
+
+
+def test_study_plan_keeps_hesi_diagnostics_inside_selected_subjects(app):
+    client = app.test_client()
+    user_id, token = _create_user(
+        app, track="hesi_a2", hesi_selected_subjects=["Math"]
+    )
+    math_question = _create_question(app, track="hesi_a2", subject="Math")
+    vocabulary_question = _create_question(app, track="hesi_a2", subject="Vocabulary")
+    math_exam = _create_exam(
+        app, [math_question], track="hesi_a2", subject="Math",
+        title="Selected HESI Math practice",
+    )
+    vocabulary_diagnostic = _create_exam(
+        app, [vocabulary_question], track="hesi_a2", subject="Vocabulary",
+        title="Unselected HESI vocabulary diagnostic", kind="diagnostic",
+    )
+    _as_user(client, user_id, token)
+
+    page = client.get("/student/study-plan").get_data(as_text=True)
+    assert "Start your next practice test" in page
+    assert f'href="/student/exams/{math_exam}"' in page
+    assert f'href="/student/exams/{vocabulary_diagnostic}"' not in page
+    assert "Unselected HESI vocabulary diagnostic" not in page
+
+
+def test_study_plan_prioritizes_weak_hesi_topics_due_reviews_and_selected_subject_tests(app):
+    target_date = (datetime.now(timezone.utc).date() + timedelta(days=21)).isoformat()
+    client = app.test_client()
+    user_id, token = _create_user(
+        app, track="hesi_a2", hesi_selected_subjects=["Math", "Biology"],
+        target_exam_date=target_date,
+    )
+    math_question = _create_question(app, track="hesi_a2", subject="Math")
+    biology_question = _create_question(app, track="hesi_a2", subject="Biology")
+    vocabulary_question = _create_question(app, track="hesi_a2", subject="Vocabulary")
+    math_exam = _create_exam(
+        app, [math_question], track="hesi_a2", subject="Math",
+        title="HESI Math focused practice",
+    )
+    biology_exam = _create_exam(
+        app, [biology_question], track="hesi_a2", subject="Biology",
+        title="HESI Biology focused practice",
+    )
+    vocabulary_exam = _create_exam(
+        app, [vocabulary_question], track="hesi_a2", subject="Vocabulary",
+        title="HESI Vocabulary practice",
+    )
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE questions SET subtopic='Ratios' WHERE id=?", (math_question,))
+        db.execute("UPDATE questions SET subtopic='Cells' WHERE id=?", (biology_question,))
+        now = utcnow()
+        for exam_id, question_id, is_correct in (
+            (math_exam, math_question, 0),
+            (biology_exam, biology_question, 1),
+        ):
+            attempt_id = db.execute(
+                """INSERT INTO exam_attempts
+                   (user_id,exam_id,track,mode,status,started_at,submitted_at,score_pct,
+                    total_questions,scored_questions,correct_count,wrong_count)
+                   VALUES (?,?,'hesi_a2','timed','submitted',?,?,?,1,1,?,?)""",
+                (
+                    user_id, exam_id, now, now, 100 if is_correct else 0,
+                    is_correct, 1 - is_correct,
+                ),
+            ).lastrowid
+            db.execute(
+                """INSERT INTO student_answers
+                   (attempt_id,question_id,selected_answer_json,is_correct,time_spent_sec)
+                   VALUES (?,?,?,?,?)""",
+                (
+                    attempt_id, question_id,
+                    json.dumps("A" if is_correct else "B"), is_correct, 90,
+                ),
+            )
+        db.execute(
+            """INSERT INTO missed_queue
+               (user_id,question_id,track,subject,last_missed_at,next_review_at)
+               VALUES (?,?,'hesi_a2','Math',?,?)""",
+            (user_id, math_question, now, now),
+        )
+        db.commit()
+    _as_user(client, user_id, token)
+
+    response = client.get("/student/study-plan")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "21 days away" in page
+    assert "1 missed question due" in page
+    assert page.index("<strong>1. Math</strong>") < page.index("<strong>2. Biology</strong>")
+    assert page.index("<strong>Math · Ratios</strong>") < page.index("<strong>Biology · Cells</strong>")
+    assert f'href="/student/exams/{math_exam}"' in page
+    assert f'href="/student/exams/{biology_exam}"' in page
+    assert f'href="/student/exams/{vocabulary_exam}"' not in page
+    assert "Vocabulary" not in page
+
+
 def test_inactive_and_expired_track_grants_cannot_switch_and_paid_access_expires(app):
     client = app.test_client()
     user_id, token = _create_user(
