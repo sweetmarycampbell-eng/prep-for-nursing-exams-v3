@@ -66,6 +66,15 @@ except ValueError as exc:
 if PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT < 0:
     raise RuntimeError("PUBLIC_SUBJECT_PAGE_QUESTION_LIMIT cannot be negative")
 
+try:
+    PUBLIC_FLASHCARD_PREVIEW_COUNT = int(
+        os.environ.get("PUBLIC_FLASHCARD_PREVIEW_COUNT", "5")
+    )
+except ValueError as exc:
+    raise RuntimeError("PUBLIC_FLASHCARD_PREVIEW_COUNT must be a whole number") from exc
+if not 1 <= PUBLIC_FLASHCARD_PREVIEW_COUNT <= 30:
+    raise RuntimeError("PUBLIC_FLASHCARD_PREVIEW_COUNT must be between 1 and 30")
+
 PLAN_CATALOG = {
     "days_30": {"name": "30 Days Access", "amount_minor": 5900, "access_days": 30},
     "days_60": {"name": "60 Days Access", "amount_minor": 8900, "access_days": 60, "badge": "Most Popular"},
