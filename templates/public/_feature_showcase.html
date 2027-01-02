@@ -1,0 +1,32 @@
+{% if feature_showcases %}
+<section class="section container feature-showcase" aria-labelledby="feature-showcase-title">
+  <div class="section-heading">
+    <p class="eyebrow">Inside the study tools</p>
+    <h2 id="feature-showcase-title">{{ track_label }} practice features</h2>
+    <p>Explore the question formats, rationale review, analytics, and missed-question tools available in this track.</p>
+  </div>
+  <div class="feature-showcase-list">
+    {% for feature in feature_showcases %}
+    <article class="card feature-showcase-card{% if feature.screenshot %} feature-showcase-card--has-image{% endif %}">
+      <div class="feature-showcase-copy">
+        <p class="eyebrow">{{ feature.eyebrow }}</p>
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.description }}</p>
+        <ul class="feature-showcase-points">
+          {% for label, description in feature.points %}
+          <li><strong>{{ label }}</strong><span>{{ description }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% if feature.screenshot %}
+      <figure class="feature-showcase-figure">
+        <img src="{{ url_for('static', filename=feature.screenshot.path) }}"
+             alt="{{ feature.screenshot.alt }}" width="1280" height="800"
+             loading="lazy" decoding="async">
+      </figure>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

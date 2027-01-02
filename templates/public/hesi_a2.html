@@ -16,6 +16,7 @@
   {% for subject, questions, minutes in blueprint %}<tr><th scope="row">{{ subject }}</th><td>{{ questions }}</td><td>{{ minutes }} minutes</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+{% include "public/_feature_depth.html" %}
 <section class="section container sample-links-section" aria-labelledby="hesi-subject-pages-title">
  <div class="section-heading"><p class="eyebrow">Practice by subject</p><h2 id="hesi-subject-pages-title">HESI A2 subject guides.</h2><p>Browse the planning reference, available free questions, and links for each subject.</p></div>
  <ul class="sample-links">
@@ -36,6 +37,7 @@
   <div><p class="eyebrow">Customizable preparation</p><h2>Study what your program asks for.</h2><p>HESI A2 subject requirements can vary by school. Select the required subjects for your plan and keep your practice organized around those priorities.</p></div>
   <div class="card feature-panel"><h3>Practice on your terms</h3><ul class="check-list"><li>Customizable required subjects</li><li>Multiple practice tests per subject</li><li>All five question formats</li><li>Five-part rationales and review tools</li></ul></div>
 </div></section>
+{% include "public/_feature_showcase.html" %}
 {% with reviews=approved_reviews, track=review_track, show_all_reviews=true %}
   {% include "public/_reviews_block.html" %}
 {% endwith %}

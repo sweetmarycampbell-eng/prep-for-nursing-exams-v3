@@ -250,6 +250,92 @@ def test_trust_copy_sections_are_hidden_until_configured_and_escaped(client, mon
         assert 'href="/refund-policy"' in html
 
 
+def test_feature_showcases_render_text_cards_without_unconfigured_images(client):
+    for path in ("/teas-7", "/hesi-a2"):
+        html = client.get(path).get_data(as_text=True)
+        assert "Five question formats" in html
+        assert "Five-part rationale review" in html
+        assert "Read patterns in your practice" in html
+        assert "Return to missed questions" in html
+        assert 'class="feature-showcase-figure"' not in html
+        assert "feature-depth-grid" not in html
+
+
+def test_feature_showcase_image_requires_a_local_file_and_alt_text(client, monkeypatch):
+    screenshot_config = {
+        track: {
+            key: {"path": "", "alt": ""}
+            for key in ("question_formats", "rationales", "analytics", "missed_review")
+        }
+        for track in ("teas7", "hesi_a2")
+    }
+    screenshot_config["teas7"]["question_formats"] = {
+        "path": "img/logo-mark.png",
+        "alt": "PrepForNursingExams brand mark",
+    }
+    monkeypatch.setattr(config, "FEATURE_SHOWCASE_SCREENSHOTS", screenshot_config)
+    html = client.get("/teas-7").get_data(as_text=True)
+    assert 'src="/static/img/logo-mark.png"' in html
+    assert 'alt="PrepForNursingExams brand mark"' in html
+    assert 'width="1280" height="800"' in html
+    assert 'loading="lazy"' in html
+
+
+def test_feature_depth_counts_only_published_content_per_track(app, client):
+    with app.app_context():
+        db = get_db()
+        now = utcnow()
+        exams = [
+            ("teas7", "Published TEAS test", "published-teas-test", 1),
+            ("teas7", "Draft TEAS test", "draft-teas-test", 0),
+            ("hesi_a2", "Published HESI test", "published-hesi-test", 1),
+        ]
+        for track, title, slug, published in exams:
+            db.execute(
+                """INSERT INTO exams
+                   (track,title,slug,exam_kind,is_published,created_at,updated_at)
+                   VALUES (?,?,?,'practice_ladder',?,?,?)""",
+                (track, title, slug, published, now, now),
+            )
+        questions = [
+            ("teas7", "Published TEAS question", "published"),
+            ("teas7", "Another published TEAS question", "published"),
+            ("teas7", "Draft TEAS question", "draft"),
+            ("hesi_a2", "Published HESI question", "published"),
+        ]
+        for track, stem, qa_status in questions:
+            db.execute(
+                """INSERT INTO questions
+                   (track,subject,question_type,stem_html,qa_status,created_at,updated_at)
+                   VALUES (?,?,'mcq',?,?,?,?)""",
+                (track, "Reading", stem, qa_status, now, now),
+            )
+        db.execute(
+            """INSERT INTO flashcards
+               (track,front_html,back_html,is_published,created_at)
+               VALUES ('teas7','Front','Back',1,?)""",
+            (now,),
+        )
+        db.execute(
+            """INSERT INTO flashcards
+               (track,front_html,back_html,is_published,created_at)
+               VALUES ('teas7','Unpublished front','Unpublished back',0,?)""",
+            (now,),
+        )
+        db.commit()
+
+    teas_html = client.get("/teas-7").get_data(as_text=True)
+    assert re.search(r"<dt>Published tests</dt>\s*<dd>1</dd>", teas_html)
+    assert re.search(r"<dt>Published questions</dt>\s*<dd>2</dd>", teas_html)
+    assert re.search(r"<dt>Published flashcards</dt>\s*<dd>1</dd>", teas_html)
+    assert "Published TEAS question" not in teas_html
+    assert "Draft TEAS question" not in teas_html
+    hesi_html = client.get("/hesi-a2").get_data(as_text=True)
+    assert re.search(r"<dt>Published tests</dt>\s*<dd>1</dd>", hesi_html)
+    assert re.search(r"<dt>Published questions</dt>\s*<dd>1</dd>", hesi_html)
+    assert "Published flashcards" not in hesi_html
+
+
 @pytest.mark.parametrize("honeypot, expected", [("", 0), ("bot-filled", 1)])
 def test_contact_saves_message_and_spam_flag(app, client, honeypot, expected):
     response = client.post("/contact", data={
