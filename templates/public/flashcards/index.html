@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block body_class %}public-flashcards-page{% endblock %}
+{% block content %}
+<section class="page-hero page-hero--compact container">
+  <div class="page-hero-copy">
+    {% include "public/guides/_breadcrumb.html" %}
+    <p class="eyebrow">Public study resources</p>
+    <h1>Flashcard previews</h1>
+    <p class="hero-lede">Browse published flashcards by exam track and subject. Each deck page shows a limited preview and the total published card count.</p>
+  </div>
+</section>
+
+<section class="section container" aria-labelledby="flashcard-tracks-title">
+  <div class="section-heading">
+    <p class="eyebrow">Choose a track</p>
+    <h2 id="flashcard-tracks-title">Available flashcard collections</h2>
+    <p>The collections below are built from currently published flashcards.</p>
+  </div>
+  {% if tracks %}
+  <ul class="flashcard-track-list">
+    {% for item in tracks %}
+    <li class="card flashcard-track-card">
+      <p class="track-kicker">{{ item.track_label }}</p>
+      <h2><a href="{{ item.path }}">{{ item.track_label }} flashcard previews</a></h2>
+      <p>{{ item.decks|length }} subject deck{{ "" if item.decks|length == 1 else "s" }} · {{ item.card_count }} published card{{ "" if item.card_count == 1 else "s" }}</p>
+      <ul class="flashcard-deck-list">
+        {% for deck in item.decks %}
+        <li class="card flashcard-deck-card">
+          <h3><a href="{{ deck.path }}">{{ deck.subject }}</a></h3>
+          <p>{{ deck.card_count }} published card{{ "" if deck.card_count == 1 else "s" }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="card flashcard-empty">No public flashcard decks are currently available.</p>
+  {% endif %}
+</section>
+{% endblock %}

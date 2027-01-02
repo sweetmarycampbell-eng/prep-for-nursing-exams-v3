@@ -1214,6 +1214,13 @@ def _render_subject_page(page):
         other for other in SUBJECT_PAGE_REGISTRY[page["track"]]
         if other["slug"] != page["slug"]
     ]
+    flashcard_deck = next(
+        (
+            deck for deck in _public_flashcard_decks(db, page["track"])
+            if _subject_matches_page(page, deck["subject"])
+        ),
+        None,
+    )
     related_guides = [
         (slug, GUIDES[slug])
         for slug in page["guide_slugs"]
@@ -1233,10 +1240,293 @@ def _render_subject_page(page):
         cta_text=cta_text,
         cta_note=cta_note,
         more_subject_pages=more_subject_pages,
+        flashcard_deck_url=flashcard_deck["path"] if flashcard_deck else None,
         related_guides=related_guides,
         free_practice_url=url_for("public.free_practice", track=page["track"]),
         pricing_url=url_for("public.pricing", track=page["track"]),
         page_track=page["track"],
+        **meta,
+    )
+
+
+def _public_flashcard_decks(db, track=None):
+    track_values = tuple(PUBLIC_TRACKS.values())
+    track_clause = ""
+    params = list(track_values)
+    if track:
+        track_clause = "AND track=?"
+        params.append(track)
+    rows = db.execute(
+        """SELECT track,
+                  COALESCE(NULLIF(TRIM(subject), ''), 'General') AS subject,
+                  COUNT(*) AS card_count
+           FROM flashcards
+           WHERE is_published=1 AND track IN ({})
+             {}
+           GROUP BY track, COALESCE(NULLIF(TRIM(subject), ''), 'General')
+           ORDER BY track, subject COLLATE NOCASE, subject""".format(
+               ",".join("?" for _ in track_values), track_clause
+           ),
+        params,
+    ).fetchall()
+    decks = []
+    used_slugs = {}
+    for row in rows:
+        track_slug = next(
+            slug for slug, value in PUBLIC_TRACKS.items()
+            if value == row["track"]
+        )
+        subject = row["subject"]
+        base_slug = subject_slug(subject) or "subject"
+        track_used = used_slugs.setdefault(row["track"], set())
+        deck_slug = base_slug
+        if deck_slug in track_used:
+            suffix = hashlib.sha256(subject.encode("utf-8")).hexdigest()
+            length = 8
+            deck_slug = "{}-{}".format(base_slug, suffix[:length])
+            while deck_slug in track_used:
+                length += 2
+                deck_slug = "{}-{}".format(base_slug, suffix[:length])
+        track_used.add(deck_slug)
+        decks.append({
+            "track": row["track"],
+            "track_slug": track_slug,
+            "track_label": TRACK_LABELS.get(row["track"], row["track"]),
+            "subject": subject,
+            "slug": deck_slug,
+            "path": "/flashcards/{}/{}".format(track_slug, deck_slug),
+            "card_count": row["card_count"],
+        })
+    return decks
+
+
+def _flashcard_collection_schema(name, description, path, decks):
+    return {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": name,
+        "description": description,
+        "url": _absolute(path),
+        "mainEntity": {
+            "@type": "ItemList",
+            "numberOfItems": len(decks),
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": index,
+                    "name": deck["subject"],
+                    "url": _absolute(deck["path"]),
+                }
+                for index, deck in enumerate(decks, start=1)
+            ],
+        },
+    }
+
+
+def _flashcard_breadcrumbs(track=None, subject=None):
+    crumbs = [("Home", "/"), ("Flashcard previews", "/flashcards")]
+    if track:
+        track_slug = next(
+            slug for slug, value in PUBLIC_TRACKS.items() if value == track
+        )
+        track_label = TRACK_LABELS.get(track, track)
+        crumbs.append((track_label, "/flashcards/{}".format(track_slug)))
+    if subject:
+        crumbs.append((subject, request.path))
+    return crumbs
+
+
+def _flashcard_page_title(track_label, subject=None):
+    brand_suffix = " | PrepForNursingExams"
+    if subject is None:
+        title = "{} Flashcard Previews{}".format(track_label, brand_suffix)
+    else:
+        title = "{} {} Flashcards{}".format(track_label, subject, brand_suffix)
+    if len(title) <= 60:
+        return title
+    suffix = " Flashcards{}".format(brand_suffix)
+    prefix = "{} ".format(track_label)
+    digest = hashlib.sha256(subject.encode("utf-8")).hexdigest()[:8]
+    subject_budget = 60 - len(prefix) - len(suffix) - len(digest) - 1
+    shortened = subject[:max(1, subject_budget)].rstrip()
+    return "{}{}-{}{}".format(prefix, shortened, digest, suffix)
+
+
+def _flashcard_description(description, unique_hint=None):
+    if len(description) <= 155:
+        return description
+    suffix = ""
+    if unique_hint:
+        suffix = " ({})".format(
+            hashlib.sha256(unique_hint.encode("utf-8")).hexdigest()[:8]
+        )
+    available = 155 - len(suffix) - 3
+    return description[:available].rsplit(" ", 1)[0].rstrip() + "..." + suffix
+
+
+@public.get("/flashcards")
+def flashcards_index():
+    decks = _public_flashcard_decks(get_db())
+    tracks = []
+    for track_slug, track in PUBLIC_TRACKS.items():
+        track_decks = [deck for deck in decks if deck["track"] == track]
+        if track_decks:
+            tracks.append({
+                "track": track,
+                "track_slug": track_slug,
+                "track_label": TRACK_LABELS.get(track, track),
+                "path": "/flashcards/{}".format(track_slug),
+                "decks": track_decks,
+                "card_count": sum(deck["card_count"] for deck in track_decks),
+            })
+    title = "Flashcard Previews | PrepForNursingExams"
+    description = (
+        "Browse published nursing-exam flashcards by track and subject. "
+        "Preview up to {} cards in each subject deck.".format(
+            config.PUBLIC_FLASHCARD_PREVIEW_COUNT
+        )
+    )
+    crumbs = _flashcard_breadcrumbs()
+    meta = page_meta(
+        title,
+        _flashcard_description(description),
+        "/flashcards",
+        _flashcard_collection_schema(
+            title,
+            description,
+            "/flashcards",
+            [
+                {
+                    "subject": track["track_label"],
+                    "path": track["path"],
+                }
+                for track in tracks
+            ],
+        ),
+    )
+    meta["additional_jsonld"] = [breadcrumb_schema(crumbs)]
+    return render_template(
+        "public/flashcards/index.html",
+        tracks=tracks,
+        crumbs=crumbs,
+        **meta,
+    )
+
+
+@public.get("/flashcards/<track_slug>")
+def flashcards_track(track_slug):
+    track = PUBLIC_TRACKS.get(track_slug)
+    if track is None:
+        abort(404)
+    all_decks = _public_flashcard_decks(get_db(), track)
+    if not all_decks:
+        abort(404)
+    track_label = TRACK_LABELS.get(track, track)
+    track_card_count = sum(deck["card_count"] for deck in all_decks)
+    title = _flashcard_page_title(track_label)
+    description = (
+        "Browse {} published {} subject deck{} with {} published card{}. "
+        "Preview up to {} flashcards per deck."
+    ).format(
+        len(all_decks),
+        track_label,
+        "" if len(all_decks) == 1 else "s",
+        track_card_count,
+        "" if track_card_count == 1 else "s",
+        config.PUBLIC_FLASHCARD_PREVIEW_COUNT,
+    )
+    path = "/flashcards/{}".format(track_slug)
+    crumbs = _flashcard_breadcrumbs(track)
+    meta = page_meta(
+        title,
+        _flashcard_description(description),
+        path,
+        _flashcard_collection_schema(title, description, path, all_decks),
+    )
+    meta["additional_jsonld"] = [breadcrumb_schema(crumbs)]
+    return render_template(
+        "public/flashcards/track.html",
+        track=track,
+        track_slug=track_slug,
+        track_label=track_label,
+        decks=all_decks,
+        card_count=track_card_count,
+        crumbs=crumbs,
+        free_practice_url=url_for("public.free_practice", track=track),
+        pricing_url=url_for("public.pricing", track=track),
+        page_track=track,
+        **meta,
+    )
+
+
+@public.get("/flashcards/<track_slug>/<deck_slug>")
+def flashcard_deck(track_slug, deck_slug):
+    track = PUBLIC_TRACKS.get(track_slug)
+    if track is None:
+        abort(404)
+    db = get_db()
+    deck = next(
+        (
+            item for item in _public_flashcard_decks(db, track)
+            if item["slug"] == deck_slug
+        ),
+        None,
+    )
+    if deck is None:
+        abort(404)
+    preview_limit = config.PUBLIC_FLASHCARD_PREVIEW_COUNT
+    cards = db.execute(
+        """SELECT front_html, back_html, mnemonic
+           FROM flashcards
+           WHERE track=? AND is_published=1
+             AND COALESCE(NULLIF(TRIM(subject), ''), 'General')=?
+           ORDER BY COALESCE(subtopic, '') COLLATE NOCASE, id
+           LIMIT ?""",
+        (track, deck["subject"], preview_limit),
+    ).fetchall()
+    title = _flashcard_page_title(deck["track_label"], deck["subject"])
+    description = (
+        "Browse {} published {} {} flashcard{}. Preview up to {} cards "
+        "with answers and memory cues."
+    ).format(
+        deck["card_count"],
+        deck["track_label"],
+        deck["subject"],
+        "" if deck["card_count"] == 1 else "s",
+        preview_limit,
+    )
+    path = deck["path"]
+    crumbs = _flashcard_breadcrumbs(track, deck["subject"])
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": title,
+        "description": description,
+        "url": _absolute(path),
+        "about": {"@type": "Thing", "name": deck["subject"]},
+        "mainEntity": {
+            "@type": "ItemList",
+            "numberOfItems": deck["card_count"],
+        },
+    }
+    meta = page_meta(
+        title,
+        _flashcard_description(description, deck["slug"]),
+        path,
+        schema,
+    )
+    meta["additional_jsonld"] = [breadcrumb_schema(crumbs)]
+    return render_template(
+        "public/flashcards/deck.html",
+        deck=deck,
+        cards=cards,
+        preview_limit=preview_limit,
+        additional_count=deck["card_count"] - len(cards),
+        crumbs=crumbs,
+        free_practice_url=url_for("public.free_practice", track=track),
+        pricing_url=url_for("public.pricing", track=track),
+        signup_url=url_for("auth.register", track=track),
+        page_track=track,
         **meta,
     )
 
@@ -1459,6 +1749,12 @@ def sitemap():
         for page in pages
     ]
     paths.extend(page["path"] for page in all_subject_pages)
+    paths.append("/flashcards")
+    flashcard_decks = _public_flashcard_decks(get_db())
+    for track_slug, track in PUBLIC_TRACKS.items():
+        if any(deck["track"] == track for deck in flashcard_decks):
+            paths.append("/flashcards/{}".format(track_slug))
+    paths.extend(deck["path"] for deck in flashcard_decks)
     paths = list(dict.fromkeys(paths))
     lastmods = {
         page["path"]: page["updated_iso"]

@@ -360,6 +360,29 @@
   .sample-question, .sample-passage { padding: 18px; }
   .exam-card-actions { width: 100%; }
 }
+
+.flashcard-track-list, .flashcard-deck-list, .flashcard-preview-list { display: grid; gap: 18px; padding: 0; margin: 0; list-style: none; }
+.flashcard-track-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.flashcard-deck-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.flashcard-track-card, .flashcard-deck-card, .flashcard-preview-card { min-width: 0; padding: 22px; }
+.flashcard-track-card h2, .flashcard-deck-card h2 { font-size: 1.25rem; }
+.flashcard-track-card p, .flashcard-deck-card p { color: var(--muted-slate); }
+.flashcard-deck-card a { display: inline-flex; min-height: 44px; align-items: center; }
+.flashcard-preview-list { max-width: 820px; }
+.flashcard-preview-card h2 { margin-bottom: 8px; font-size: 1.05rem; }
+.flashcard-preview__front, .flashcard-preview__answer { overflow-wrap: anywhere; }
+.flashcard-preview__reveal { margin-top: 16px; border-top: 1px solid var(--hairline); }
+.flashcard-preview__reveal summary { min-height: 48px; display: flex; align-items: center; padding-block: 8px; color: var(--ink); cursor: pointer; font-weight: 700; }
+.flashcard-preview__reveal summary:focus-visible { outline: 3px solid rgba(var(--hesi-accent-rgb), 0.28); outline-offset: 2px; }
+.flashcard-preview__answer { padding-top: 8px; }
+.flashcard-preview__cue { padding-top: 12px; border-top: 1px solid var(--hairline); }
+.flashcard-extra-count { margin-top: 24px; padding: 18px; border-left: 3px solid var(--teas-accent); background: var(--canvas); }
+.flashcard-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.flashcard-empty { max-width: 700px; padding: 32px; }
+@media (max-width: 520px) {
+  .flashcard-track-card, .flashcard-deck-card, .flashcard-preview-card { padding: 18px; }
+  .flashcard-cta { align-items: stretch; flex-direction: column; }
+}
 .guide-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .guide-all-link { margin: 12px 0 0; }
 .guide-page .page-hero h1 { font-size: clamp(2rem, 4.5vw, 3.25rem); }
