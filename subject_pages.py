@@ -1,6 +1,6 @@
 """Registry and draft copy for the public track/subject landing pages."""
 
-from config import TRACK_SUBJECT_PRESETS
+from config import HESI_A2_BLUEPRINT_SOURCE, TRACK_SUBJECT_PRESETS
 from exam_display import TRACK_LABELS
 from public_free_tests import PUBLIC_TRACKS, subject_slug
 from sample_questions import SAMPLE_PAGES, SAMPLE_PATH_PREFIX, sample_slug_for_subject
@@ -49,10 +49,7 @@ TRACK_SOURCES = {
         ),
     ],
     "hesi_a2": [
-        (
-            "Elsevier: Admission Assessment Exam Review, 6th edition",
-            "https://shop.elsevier.com/books/admission-assessment-exam-review/hesi/978-0-443-11409-0",
-        ),
+        HESI_A2_BLUEPRINT_SOURCE,
     ],
 }
 

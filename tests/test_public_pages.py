@@ -187,6 +187,144 @@ def test_teas_landing_faq_section_and_schema_hide_when_empty(client, monkeypatch
     assert "FAQPage" not in {schema["@type"] for schema in documents}
 
 
+def test_hesi_landing_sections_blueprint_links_and_schemas(client):
+    response = client.get("/hesi-a2")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    main = re.search(r"<main.*?</main>", page, re.DOTALL).group(0)
+
+    expected_order = [
+        'id="hesi-hero"',
+        'id="hesi-blueprint"',
+        'id="hesi-free-practice"',
+        'id="hesi-whats-inside"',
+        'id="feature-showcase-title"',
+        'id="landing-pricing-title"',
+        'id="hesi-guides"',
+        'id="hesi-faq"',
+        'id="hesi-closing-cta"',
+    ]
+    positions = [main.index(marker) for marker in expected_order]
+    assert positions == sorted(positions)
+
+    blueprint = config.TRACK_SUBJECT_PRESETS["hesi_a2"]
+    for subject, (question_count, minutes) in blueprint.items():
+        row = (
+            "<th scope=\"row\">{}</th><td>{}</td><td>{} minutes</td>"
+        ).format(html_lib.escape(subject), question_count, minutes)
+        assert row in main
+    assert config.HESI_A2_BLUEPRINT_SOURCE[0] in main
+    assert config.HESI_A2_BLUEPRINT_SOURCE[1] in main
+    assert "Question counts and times below are planning references" in main
+
+    from subject_pages import SUBJECT_PAGE_REGISTRY
+
+    for subject_page in SUBJECT_PAGE_REGISTRY["hesi_a2"]:
+        assert 'href="{}"'.format(subject_page["path"]) in main
+    assert 'href="/guides/teas-vs-hesi-a2"' in main
+    assert 'href="/teas-7"' in main
+    assert '<a class="button button--hesi" href="/free-practice?track=hesi_a2">' in main
+
+    hrefs = re.findall(r'href="([^"]+)"', page)
+    assert not any("track=teas7" in href for href in hrefs)
+    assert '<a class="button button--small" href="/register?track=hesi_a2">Get Started</a>' in page
+    assert 'href="/pricing?track=hesi_a2"' in main
+    assert "trust-pricing-copy" not in main
+    assert "reviews-block" not in main
+    for plan in config.PLAN_CATALOG.values():
+        assert plan["name"] in main
+    assert "Most Popular" in main
+
+    title = html_lib.unescape(re.search(r"<title>(.*?)</title>", page).group(1))
+    description = html_lib.unescape(
+        re.search(r'<meta name="description" content="(.*?)">', page).group(1)
+    )
+    assert "HESI" in title and len(title) <= 60
+    assert "HESI" in re.search(r"<h1>(.*?)</h1>", main, re.DOTALL).group(1)
+    assert len(description) <= 155
+    canonical = config.SITE_CONFIG["canonical_base_url"].rstrip("/") + "/hesi-a2"
+    assert '<link rel="canonical" href="{}">'.format(canonical) in page
+
+    documents = [
+        json.loads(value)
+        for value in re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL
+        )
+    ]
+    schemas = {schema["@type"]: schema for schema in documents}
+    assert {"Course", "FAQPage", "BreadcrumbList"} <= schemas.keys()
+    faq_section = re.search(
+        r'<section id="hesi-faq".*?</section>', main, re.DOTALL
+    ).group(0)
+    visible_faqs = [
+        (html_lib.unescape(question).strip(), html_lib.unescape(answer).strip())
+        for question, answer in re.findall(
+            r"<summary>(.*?)</summary>\s*<p>(.*?)</p>", faq_section, re.DOTALL
+        )
+    ]
+    schema_faqs = [
+        (item["name"], item["acceptedAnswer"]["text"])
+        for item in schemas["FAQPage"]["mainEntity"]
+    ]
+    assert schema_faqs == visible_faqs
+    assert len(schema_faqs) == 8
+
+
+def test_hesi_landing_uses_free_test_when_available_and_live_subject_test_counts(app, client):
+    with app.app_context():
+        db = get_db()
+        now = utcnow()
+        exam_id = db.execute(
+            """INSERT INTO exams
+               (track,subject,slug,title,exam_kind,duration_minutes,is_free,is_published,created_at,updated_at)
+               VALUES ('hesi_a2','Math','hesi-math-free','HESI Math Free Test','free_sample',50,1,1,?,?)""",
+            (now, now),
+        ).lastrowid
+        for order in (1, 2):
+            question_id = db.execute(
+                """INSERT INTO questions
+                   (track,subject,question_type,stem_html,qa_status,created_at,updated_at)
+                   VALUES ('hesi_a2','Math','mcq','Private test stem','published',?,?)""",
+                (now, now),
+            ).lastrowid
+            db.execute(
+                "INSERT INTO exam_questions (exam_id,question_id,question_order) VALUES (?,?,?)",
+                (exam_id, question_id, order),
+            )
+        db.execute(
+            """INSERT INTO exams
+               (track,subject,slug,title,exam_kind,is_published,created_at,updated_at)
+               VALUES ('hesi_a2','Math','hesi-math-paid','HESI Math Published Test','practice_ladder',1,?,?)""",
+            (now, now),
+        )
+        db.commit()
+
+    page = client.get("/hesi-a2").get_data(as_text=True)
+    assert 'href="/free-practice/diagnostic/hesi-a2"' in page
+    assert 'href="/free-practice/hesi-a2/math"' in page
+    assert "Take free Math test (2 questions)" in page
+    assert "HESI Math Free Test" not in page
+    assert "HESI Math Published Test" not in page
+    assert re.search(r"<strong>2</strong> published tests", page)
+
+
+def test_hesi_landing_faq_section_and_schema_hide_when_empty(client, monkeypatch):
+    monkeypatch.setattr(config, "HESI_A2_LANDING_COPY", {
+        **config.HESI_A2_LANDING_COPY,
+        "faqs": [],
+    })
+    page = client.get("/hesi-a2").get_data(as_text=True)
+    assert 'id="hesi-faq"' not in page
+    documents = [
+        json.loads(value)
+        for value in re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL
+        )
+    ]
+    assert "Course" in {schema["@type"] for schema in documents}
+    assert "FAQPage" not in {schema["@type"] for schema in documents}
+
+
 def test_register_requires_track_choice_when_track_is_not_given(client):
     page = client.get("/register").get_data(as_text=True)
     assert 'name="track" value="teas7" required' in page
