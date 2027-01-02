@@ -57,6 +57,32 @@ from subject_pages import (
 
 public = Blueprint("public", __name__)
 
+
+def _format_price_minor(amount_minor):
+    dollars, cents = divmod(int(amount_minor), 100)
+    return "{}.{:02d}".format(dollars, cents) if cents else str(dollars)
+
+
+def _lowest_plan_amount_minor():
+    return min(plan["amount_minor"] for plan in PLAN_CATALOG.values())
+
+
+def _plan_price_summary():
+    return ", ".join(
+        "${} for {} days".format(
+            _format_price_minor(plan["amount_minor"]), plan["access_days"]
+        )
+        for plan in PLAN_CATALOG.values()
+    )
+
+
+def _plan_display_prices():
+    return {
+        key: _format_price_minor(plan["amount_minor"])
+        for key, plan in PLAN_CATALOG.items()
+    }
+
+
 FAQS = [
     ("Getting Started", "What is PrepForNursingExams?", "PrepForNursingExams is an independent study platform for ATI TEAS 7 and HESI A2 preparation, with structured practice, explanations, and study tools."),
     ("Getting Started", "Can I try questions before choosing a plan?", "Yes. Visit Free Practice to see published free sample exams. A free account is required to save scores and track weak subtopics."),
@@ -64,7 +90,7 @@ FAQS = [
     ("TEAS 7 & HESI A2", "How is TEAS 7 practice organized?", "TEAS 7 preparation is organized into Reading, Mathematics, Science, and English & Language Usage, with multiple practice tests per subject and a locked four-section simulator."),
     ("TEAS 7 & HESI A2", "Can I choose HESI A2 subjects?", "Yes. HESI A2 preparation supports customizable required subjects so you can focus on the sections your program requires."),
     ("TEAS 7 & HESI A2", "What question formats are supported?", "Practice supports multiple choice, select-all-that-apply, fill-in-the-blank, ordered response, and hotspot questions."),
-    ("Billing & Access", "Are plans subscriptions?", "No. Plans are one-time purchases: $59 for 30 days, $89 for 60 days, or $139 for 90 days. There is no auto-renewal."),
+    ("Billing & Access", "Are plans subscriptions?", "No. Plans are one-time purchases with no auto-renewal."),
     ("Billing & Access", "Can I retake a practice test?", "Paid access includes unlimited retakes during the active access period and multiple practice tests per subject."),
     ("Billing & Access", "When does access expire?", "Access expires at the end of the selected 30-, 60-, or 90-day period."),
     ("Technical Support", "Does the site work on mobile devices?", "Both public pages and practice/exam screens are responsive on phones, tablets, and desktops."),
@@ -183,7 +209,12 @@ def home():
         "/",
         jsonld,
     )
-    return render_template("public/home.html", sample_pages=SAMPLE_PAGES, **meta)
+    return render_template(
+        "public/home.html",
+        sample_pages=SAMPLE_PAGES,
+        lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        **meta,
+    )
 
 
 @public.get("/teas-7")
@@ -201,6 +232,12 @@ def teas7():
     return render_template(
         "public/teas7.html", blueprint=blueprint, sample_pages=SAMPLE_PAGES,
         guides=GUIDES, public_test_catalog=public_test_catalog("teas7"),
+        plans=PLAN_CATALOG,
+        plan_prices=_plan_display_prices(),
+        plan_track="teas7",
+        track_label=TRACK_LABELS["teas7"],
+        lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        pricing_message=config.PRICING_MESSAGE,
         page_track="teas7", **meta,
     )
 
@@ -220,6 +257,12 @@ def hesi_a2():
     return render_template(
         "public/hesi_a2.html", blueprint=blueprint,
         public_test_catalog=public_test_catalog("hesi_a2"),
+        plans=PLAN_CATALOG,
+        plan_prices=_plan_display_prices(),
+        plan_track="hesi_a2",
+        track_label=TRACK_LABELS["hesi_a2"],
+        lowest_plan_price=_format_price_minor(_lowest_plan_amount_minor()),
+        pricing_message=config.PRICING_MESSAGE,
         page_track="hesi_a2", **meta,
     )
 
@@ -1608,7 +1651,9 @@ def pricing():
         selected_track = "teas7"
     meta = page_meta(
         "TEAS 7 & HESI A2 Practice Test Pricing | One-Time Plans",
-        "One-time pricing for TEAS 7 or HESI A2 practice tests: 30, 60, or 90 days of access from $59. No subscription and no auto-renewal.",
+        "One-time TEAS 7 and HESI A2 plans starting at ${}. No subscription or auto-renewal.".format(
+            _format_price_minor(_lowest_plan_amount_minor())
+        ),
         "/pricing",
     )
     pricing_user = None
@@ -1620,10 +1665,13 @@ def pricing():
     return render_template(
         "public/pricing.html",
         plans=PLAN_CATALOG,
+        plan_prices=_plan_display_prices(),
         selected_track=selected_track,
         page_track=page_track,
         pricing_user=pricing_user,
         checkout_configured=bool(current_app.config.get("PAYSTACK_SECRET_KEY")),
+        pricing_context=True,
+        pricing_message=config.PRICING_MESSAGE,
         **meta,
     )
 
@@ -1653,6 +1701,10 @@ def reviews():
 def faq():
     grouped = {}
     for category, question, answer in FAQS:
+        if question == "Are plans subscriptions?":
+            answer = "No. Plans are one-time purchases: {}. There is no auto-renewal.".format(
+                _plan_price_summary()
+            )
         grouped.setdefault(category, []).append({"question": question, "answer": answer})
     faq_schema = {
         "@context": "https://schema.org",
