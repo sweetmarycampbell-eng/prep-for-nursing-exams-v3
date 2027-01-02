@@ -87,6 +87,20 @@ PRICING_MESSAGE = os.environ.get(
     "One-time payment. No subscription and no auto-renewal.",
 ).strip()
 
+# Owner-provided trust copy. Leave empty until the wording is approved.
+QUESTION_REVIEW_TEXT = os.environ.get("QUESTION_REVIEW_TEXT", "").strip()
+GUARANTEE_TEXT = os.environ.get("GUARANTEE_TEXT", "").strip()
+REFUND_SUMMARY = os.environ.get("REFUND_SUMMARY", "").strip()
+
+try:
+    PUBLIC_REVIEW_PREVIEW_COUNT = int(
+        os.environ.get("PUBLIC_REVIEW_PREVIEW_COUNT", "3")
+    )
+except ValueError as exc:
+    raise RuntimeError("PUBLIC_REVIEW_PREVIEW_COUNT must be a whole number") from exc
+if not 1 <= PUBLIC_REVIEW_PREVIEW_COUNT <= 30:
+    raise RuntimeError("PUBLIC_REVIEW_PREVIEW_COUNT must be between 1 and 30")
+
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "")
 PAYSTACK_BASE_URL = os.environ.get("PAYSTACK_BASE_URL", "https://api.paystack.co").rstrip("/")

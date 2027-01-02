@@ -7,9 +7,13 @@
     <a class="filter-tab {% if track_filter == 'teas7' %}is-selected{% endif %}" href="{{ url_for('public.reviews', track='teas7') }}" {% if track_filter == 'teas7' %}aria-current="page"{% endif %}>TEAS 7</a>
     <a class="filter-tab {% if track_filter == 'hesi_a2' %}is-selected{% endif %}" href="{{ url_for('public.reviews', track='hesi_a2') }}" {% if track_filter == 'hesi_a2' %}aria-current="page"{% endif %}>HESI A2</a>
   </div>
-  {% if reviews %}
-  <div class="review-grid">{% for review in reviews %}<article class="card review-card"><div class="review-meta"><span class="badge {% if review.track == 'teas7' %}badge--teas{% else %}badge--hesi{% endif %}">{{ "TEAS 7" if review.track == "teas7" else "HESI A2" }}</span><span class="review-rating" aria-label="{{ review.rating }} out of 5 stars">{{ "★" * review.rating }}<span class="sr-only"> {{ review.rating }} out of 5</span></span></div><blockquote>{{ review.quote }}</blockquote><p class="review-byline">{{ review.display_name or "Student" }}{% if review.score_achieved is not none %}<span> · Score {{ review.score_achieved }}%</span>{% endif %}</p></article>{% endfor %}</div>
-  {% else %}
+</section>
+{% if reviews %}
+  {% with track=track_filter, show_all_reviews=false %}
+    {% include "public/_reviews_block.html" %}
+  {% endwith %}
+{% else %}
+<section class="section container">
   <div class="proof-intro"><p class="eyebrow">A look inside the study experience</p><h2>Useful tools, built around learning.</h2><p>There are no approved student reviews to display for this selection yet. Here is what the platform is designed to provide.</p></div>
   <div class="proof-grid">
     <article class="card proof-card"><span class="proof-index">01</span><h3>Five-part rationales</h3><p>Review the concept, reasoning steps, why each distractor misses, and a memory cue.</p></article>
@@ -18,6 +22,6 @@
     <article class="card proof-card"><span class="proof-index">04</span><h3>Locked TEAS 7 simulator</h3><p>Bring the four TEAS 7 sections together in a full-simulation practice mode.</p></article>
   </div>
   <div class="final-cta"><a class="button" href="{{ url_for('public.free_practice') }}">Explore free practice</a></div>
-  {% endif %}
 </section>
+{% endif %}
 {% endblock %}

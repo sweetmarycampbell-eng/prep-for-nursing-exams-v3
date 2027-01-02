@@ -3,6 +3,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+import config
 from db import get_db, utcnow
 
 
@@ -156,6 +157,8 @@ def test_reviews_only_show_approved_and_nav_link_is_conditional(app, client):
     no_reviews = client.get("/")
     nav_links = re.search(rb'<div class="nav-links">(.*?)</div>', no_reviews.data, re.DOTALL).group(1)
     assert b'href="/reviews">Reviews</a>' not in nav_links
+    assert "reviews-block" not in client.get("/teas-7").get_data(as_text=True)
+    assert "reviews-block" not in client.get("/hesi-a2").get_data(as_text=True)
     reviews_html = client.get("/reviews").get_data(as_text=True)
     assert "Pending private review" not in reviews_html
     assert "Rejected private review" not in reviews_html
@@ -171,6 +174,80 @@ def test_reviews_only_show_approved_and_nav_link_is_conditional(app, client):
     nav_links = re.search(rb'<div class="nav-links">(.*?)</div>', client.get("/").data, re.DOTALL).group(1)
     assert b'href="/reviews">Reviews</a>' in nav_links
     assert "Approved public feedback" in client.get("/reviews").get_data(as_text=True)
+
+
+def test_landing_review_previews_are_track_filtered_limited_and_escaped(app, client, monkeypatch):
+    monkeypatch.setattr(config, "PUBLIC_REVIEW_PREVIEW_COUNT", 1)
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "INSERT INTO users (email, full_name, role, created_at) VALUES (?,?,?,?)",
+            ("landing-reviewer@example.com", "Reviewer", "student", utcnow()),
+        )
+        user_id = db.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("landing-reviewer@example.com",),
+        ).fetchone()["id"]
+        reviews = [
+            ("teas7", "approved", "Second approved TEAS review"),
+            ("teas7", "approved", '<script>alert("x")</script> TEAS & feedback'),
+            ("teas7", "pending", "Pending TEAS review"),
+            ("hesi_a2", "approved", "Approved HESI review"),
+            ("hesi_a2", "rejected", "Rejected HESI review"),
+        ]
+        for track, status, quote in reviews:
+            db.execute(
+                """INSERT INTO student_reviews
+                   (user_id,track,display_name,rating,quote,source_context,status,created_at,approved_at)
+                   VALUES (?,?,?,?,?,'manual',?,?,?)""",
+                (user_id, track, "Student", 5, quote, status, utcnow(), utcnow()),
+            )
+        db.commit()
+
+    teas_html = client.get("/teas-7").get_data(as_text=True)
+    assert "TEAS &amp; feedback" in teas_html
+    assert "&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt;" in teas_html
+    assert "<script>alert(" not in teas_html
+    assert "Second approved TEAS review" not in teas_html
+    assert "Pending TEAS review" not in teas_html
+    assert "Approved HESI review" not in teas_html
+    assert 'href="/reviews?track=teas7"' in teas_html
+
+    hesi_html = client.get("/hesi-a2").get_data(as_text=True)
+    assert "Approved HESI review" in hesi_html
+    assert "TEAS &amp; feedback" not in hesi_html
+    assert "Rejected HESI review" not in hesi_html
+
+    all_reviews = client.get("/reviews").get_data(as_text=True)
+    assert "Second approved TEAS review" in all_reviews
+    assert "Approved HESI review" in all_reviews
+    assert "Pending TEAS review" not in all_reviews
+    hesi_reviews = client.get("/reviews?track=hesi_a2").get_data(as_text=True)
+    assert "Approved HESI review" in hesi_reviews
+    assert "TEAS &amp; feedback" not in hesi_reviews
+
+
+def test_trust_copy_sections_are_hidden_until_configured_and_escaped(client, monkeypatch):
+    monkeypatch.setattr(config, "QUESTION_REVIEW_TEXT", "")
+    monkeypatch.setattr(config, "GUARANTEE_TEXT", "")
+    monkeypatch.setattr(config, "REFUND_SUMMARY", "")
+    for path in ("/about", "/teas-7", "/hesi-a2", "/pricing"):
+        html = client.get(path).get_data(as_text=True)
+        assert "trust-pricing-copy" not in html
+        assert "How our questions are written and reviewed." not in html
+
+    monkeypatch.setattr(config, "QUESTION_REVIEW_TEXT", "Owner-approved <em>process</em> copy.")
+    monkeypatch.setattr(config, "GUARANTEE_TEXT", "Owner-approved guarantee wording.")
+    monkeypatch.setattr(config, "REFUND_SUMMARY", "Owner-approved refund summary.")
+    about_html = client.get("/about").get_data(as_text=True)
+    assert "How our questions are written and reviewed." in about_html
+    assert "Owner-approved &lt;em&gt;process&lt;/em&gt; copy." in about_html
+
+    for path in ("/teas-7", "/hesi-a2", "/pricing"):
+        html = client.get(path).get_data(as_text=True)
+        assert "Owner-approved guarantee wording." in html
+        assert "Owner-approved refund summary." in html
+        assert 'href="/refund-policy"' in html
 
 
 @pytest.mark.parametrize("honeypot, expected", [("", 0), ("bot-filled", 1)])
